@@ -1,16 +1,43 @@
 <script setup lang="ts">
-import { Settings, Monitor, Shield, Palette, FolderOpen, Activity, FolderSync, Loader2 } from 'lucide-vue-next';
-import { onMounted } from 'vue';
+import { Settings, Monitor, Shield, Palette, FolderOpen, Activity, FolderSync, Loader2, RefreshCw } from 'lucide-vue-next';
+import { computed, onMounted, ref } from 'vue';
 import SyncSettings from './SyncSettings.vue';
 import NetworkDiagnostics from './NetworkDiagnostics.vue';
 import AppButton from './AppButton.vue';
+import ToggleSwitch from './ToggleSwitch.vue';
 import { useSettings } from '../composables/useSettings';
+import { useUpdates } from '../composables/useUpdates';
 import { open } from '@tauri-apps/plugin-dialog';
+import { getVersion } from '@tauri-apps/api/app';
 
 const { settings, isLoading, loadSettings, saveSettings, updateSettings } = useSettings();
+const { available, checkStatus, checkError, checkNow } = useUpdates();
+
+const appVersion = ref<string | null>(null);
 
 onMounted(() => {
   loadSettings();
+  getVersion()
+    .then((version) => (appVersion.value = version))
+    .catch((e: unknown) => console.error('[Settings] Could not read app version:', e));
+});
+
+/** One line under "Check now" describing the last manual check. */
+const checkMessage = computed<string | null>(() => {
+  switch (checkStatus.value) {
+    case 'checking':
+      return 'Checking…';
+    case 'up_to_date':
+      return "You're on the latest version.";
+    case 'found':
+      return available.value ? `Version ${available.value.version} is available.` : null;
+    case 'error':
+      return checkError.value?.kind === 'offline'
+        ? "Couldn't reach GitHub. Check your internet connection."
+        : "Couldn't check for updates right now. Try again later.";
+    default:
+      return null;
+  }
 });
 
 const changeDownloadDir = async () => {
@@ -90,10 +117,7 @@ const changeDownloadDir = async () => {
               <label class="text-body-md font-medium text-on-surface block">Discoverable on Local Network</label>
               <p class="text-body-sm text-on-surface-variant mt-1">Allow unpaired devices on the same Wi-Fi to see this device.</p>
             </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" v-model="settings.is_discoverable" @change="saveSettings" class="sr-only peer">
-              <div class="w-11 h-6 bg-surface-bright peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-            </label>
+            <ToggleSwitch v-model="settings.is_discoverable" label="Discoverable on local network" @change="saveSettings" />
           </div>
           
           <div class="h-px w-full bg-white/5"></div>
@@ -103,10 +127,52 @@ const changeDownloadDir = async () => {
               <label class="text-body-md font-medium text-on-surface block">Auto-accept from Paired Devices</label>
               <p class="text-body-sm text-on-surface-variant mt-1">Files from verified paired devices download without a prompt. Existing files are never overwritten; a numbered copy is saved instead.</p>
             </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" v-model="settings.auto_accept" @change="saveSettings" class="sr-only peer">
-              <div class="w-11 h-6 bg-surface-bright peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-            </label>
+            <ToggleSwitch v-model="settings.auto_accept" label="Auto-accept from paired devices" @change="saveSettings" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Updates Section -->
+      <section class="bg-surface-container-high border border-white/5 rounded-2xl p-6 shadow-lg">
+        <h3 class="text-label-caps font-label-caps text-primary uppercase mb-6 flex items-center gap-2 tracking-widest">
+          <RefreshCw class="w-4 h-4" /> Updates
+        </h3>
+
+        <div class="flex flex-col gap-6">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <label class="text-body-md font-medium text-on-surface block">Check for Updates Automatically</label>
+              <p class="text-body-sm text-on-surface-variant mt-1">
+                Shortly after starting, then once a day, ProxiShare asks GitHub whether a new version exists.
+                GitHub sees your IP address, but nothing about your files or devices.
+              </p>
+            </div>
+            <ToggleSwitch v-model="settings.check_for_updates" label="Check for updates automatically" @change="saveSettings" />
+          </div>
+
+          <div class="h-px w-full bg-white/5"></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="min-w-0">
+              <label class="text-body-md font-medium text-on-surface block">Current Version</label>
+              <p class="text-body-sm text-on-surface-variant mt-1 font-code-display">
+                {{ appVersion ? `v${appVersion}` : 'Unknown' }}
+              </p>
+              <p
+                v-if="checkMessage"
+                class="text-body-sm mt-2 truncate"
+                :class="checkStatus === 'error' ? 'text-danger' : checkStatus === 'found' ? 'text-primary' : 'text-on-surface-variant'"
+                :title="checkStatus === 'error' ? checkError?.message : checkMessage"
+                aria-live="polite"
+              >
+                {{ checkMessage }}
+              </p>
+            </div>
+            <AppButton variant="surface" :disabled="checkStatus === 'checking'" @click="checkNow">
+              <Loader2 v-if="checkStatus === 'checking'" class="w-4 h-4 animate-spin" />
+              <RefreshCw v-else class="w-4 h-4" />
+              {{ checkStatus === 'checking' ? 'Checking…' : 'Check now' }}
+            </AppButton>
           </div>
         </div>
       </section>
