@@ -8,6 +8,7 @@ export interface Settings {
     is_discoverable: boolean;
     auto_accept: boolean;
     theme: string;
+    check_for_updates: boolean;
 }
 
 const settings = ref<Settings>({
@@ -15,7 +16,8 @@ const settings = ref<Settings>({
     download_dir: '/Downloads/ProxiShare',
     is_discoverable: true,
     auto_accept: false,
-    theme: 'system'
+    theme: 'system',
+    check_for_updates: true
 });
 
 const isLoading = ref(true);

@@ -42,6 +42,19 @@
     "copyright": "Copyright © 2024 ProxiShare Team",
     "category": "Utility",
     "shortDescription": "ProxiShare - Fast and secure local file sharing",
-    "longDescription": "ProxiShare is a peer-to-peer file sharing application that allows users to securely discover and transfer files over a local network with high speed and encryption."
+    "longDescription": "ProxiShare is a peer-to-peer file sharing application that allows users to securely discover and transfer files over a local network with high speed and encryption.",
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDUzQUJDMDAzNDhCM0U4MzkKUldRNTZMTklBOENyVSt1aEtlbysvdUV2d3BIb1k4VTQ0TjVDV2t4UU52UUpCT2ExcG05WUZ5RW0K",
+      "endpoints": [
+        "https://github.com/Ominous-Josef/proxishare/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

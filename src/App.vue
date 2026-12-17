@@ -12,6 +12,8 @@ import TransfersView from "./components/TransfersView.vue";
 import FileAcceptDialog from "./components/FileAcceptDialog.vue";
 import AppButton from "./components/AppButton.vue";
 import ToastNotification from "./components/ToastNotification.vue";
+import UpdateBanner from "./components/UpdateBanner.vue";
+import { useUpdates } from "./composables/useUpdates";
 import { useDevices } from "./composables/useDevices";
 import { useToast } from "./composables/useToast";
 import { useSettings } from "./composables/useSettings";
@@ -151,6 +153,7 @@ const handlePairCancel = async () => {
 };
 
 onMounted(async () => {
+  useUpdates().init();
   await loadSettings();
   
   const applyTheme = (theme: string) => {
@@ -321,6 +324,7 @@ const handleRejectFile = async (transferId: string) => {
 
     <!-- Main Canvas Content -->
     <main class="flex-1 flex flex-col relative overflow-y-auto">
+      <UpdateBanner />
       <div class="flex-1 p-8 flex flex-col items-center">
         
         <template v-if="currentView === 'devices'">

@@ -5,6 +5,7 @@ pub mod pairing;
 pub mod settings;
 pub mod sync;
 pub mod transfer;
+pub mod updates;
 
 use crate::db::{Database, TransferRecord};
 use crate::discovery::mdns::{
@@ -759,7 +760,12 @@ fn load_trust_store(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+
+    builder
+        .manage(updates::UpdateState::default())
         .setup(|app| {
             println!("Setup hook started");
             let app_handle = app.handle().clone();
@@ -893,6 +899,7 @@ pub fn run() {
                 pairing,
             };
             app.manage(app_state);
+            updates::spawn_periodic_checks(app.handle().clone());
 
             println!("Setup hook finished");
             Ok(())
@@ -927,7 +934,10 @@ pub fn run() {
             accept_file_offer,
             reject_file_offer,
             get_settings,
-            update_settings
+            update_settings,
+            updates::check_for_updates,
+            updates::get_pending_update,
+            updates::install_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

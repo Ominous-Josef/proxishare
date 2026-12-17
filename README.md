@@ -1,6 +1,6 @@
 # ProxiShare
 
-**ProxiShare** is a high-performance, secure, local peer-to-peer file sharing and synchronization application. It allows you to share massive files between devices on the same network instantly, completely bypassing the cloud.
+**ProxiShare** is a high-performance, secure, local peer-to-peer file sharing and synchronization application. It allows you to share massive files between devices on the same network instantly, completely bypassing the cloud. Your files never leave your network; the only outside connection ProxiShare makes is an update check, which you can turn off.
 
 ## Features
 
@@ -11,6 +11,7 @@
 - **Auto-accept (optional):** Let files from paired devices download without a prompt. Existing files are never overwritten; a numbered copy such as `photo (1).jpg` is saved instead.
 - **Transfer History:** A dedicated tab powered by an asynchronous SQLite database keeps track of active, paused, completed, partially completed and failed transfers. Paired devices share only the history of transfers between the two of them.
 - **Pause & Cancel:** Pause, resume or cancel a running transfer from either side. (Resuming an interrupted transfer after a disconnect is not supported yet.)
+- **Signed Updates:** ProxiShare tells you when a new version is out and can install it in one click, after checking it was signed by the ProxiShare project.
 - **Folder Sync (planned):** A folder-watcher foundation exists, but syncing shared folders is not functional yet.
 - **Cross-Platform:** Built with Tauri 2.0 for a lightweight desktop experience on Windows, macOS, and Linux.
 
@@ -38,6 +39,13 @@ Devices paired with 1.1 or earlier were never key-verified, so they show as **Ne
 
 If a paired device was reinstalled (and so has a new key), it is reported as a key change. Use **Forget** on that device, then pair again.
 
+## Updates
+
+- **Checking:** shortly after starting, then once a day, ProxiShare downloads one small file from this project's GitHub releases to see whether a newer version exists. GitHub sees your IP address and that a ProxiShare install asked, but nothing about your files, transfers or devices. Turn it off under **Settings → Updates → Check for updates automatically**; **Check now** still works when you want it.
+- **Installing:** when an update is available, a banner offers to install it. Nothing is installed without your click. The download is checked against the ProxiShare signing key built into the app, and an update that doesn't match is refused with a warning. Updates aren't installed while a transfer is running or paused.
+- **Windows, macOS and AppImage** install the update and restart. **.deb and .rpm** installs show the same notice, with a link to download the new package.
+- **From 1.2 or earlier:** these versions can't update themselves. Install 1.3 or later from the [releases page](https://github.com/Ominous-Josef/proxishare/releases/latest) once; later updates then arrive in the app.
+
 ## 📦 Getting Started
 
 ### Prerequisites
@@ -61,6 +69,8 @@ npm run tauri dev
 ```bash
 npm run tauri build
 ```
+
+Release builds also produce signed update bundles, so `tauri build` needs the updater signing key in `TAURI_SIGNING_PRIVATE_KEY` (and its password in `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`). Without it the build stops after bundling. `npm run tauri dev` doesn't need the key.
 
 ## Download
 
