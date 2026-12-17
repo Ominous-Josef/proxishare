@@ -47,7 +47,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM5ODdBNTBBQkM2NzhENTQKUldSVWpXZThDcVdIeWVGekVDbmJ3bGZlUWRuYjZ6R0FTdTJJRkJzeFd6cGhaeldhSnVDYVhxY24K",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDUzQUJDMDAzNDhCM0U4MzkKUldRNTZMTklBOENyVSt1aEtlbysvdUV2d3BIb1k4VTQ0TjVDV2t4UU52UUpCT2ExcG05WUZ5RW0K",
       "endpoints": [
         "https://github.com/Ominous-Josef/proxishare/releases/latest/download/latest.json"
       ],
