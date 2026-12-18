@@ -315,10 +315,88 @@ impl Database {
         Ok(())
     }
 
+    /// Marks transfers that were unfinished when the app last stopped as
+    /// failed. Transfers only run inside this process, so after a restart any
+    /// pending, running or paused transfer was cut off (a crash, or the
+    /// system killing the app) and would otherwise show as running forever.
+    /// Returns how many were marked.
+    pub async fn mark_interrupted(&self) -> Result<u64, sqlx::Error> {
+        let result = sqlx::query(
+            "UPDATE transfers SET status = 'failed', updated_at = ? \
+             WHERE status IN ('pending', 'in_progress', 'paused')",
+        )
+        .bind(Utc::now().timestamp())
+        .execute(&self.pool)
+        .await?;
+        Ok(result.rows_affected())
+    }
+
     pub async fn clear_history(&self) -> Result<(), sqlx::Error> {
         sqlx::query("DELETE FROM transfers")
             .execute(&self.pool)
             .await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn temp_db() -> (Database, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("proxishare-db-{}", uuid::Uuid::new_v4()));
+        let db = Database::new(&dir.join("test.db")).await.unwrap();
+        (db, dir)
+    }
+
+    async fn add(db: &Database, id: &str, status: &str) {
+        db.record_transfer(TransferRecordArgs {
+            id,
+            device_id: "dev",
+            file_name: "file.bin",
+            file_path: "/tmp/file.bin",
+            total_size: 100,
+            direction: "receive",
+            file_hash: "",
+            is_dir: false,
+            folder_manifest: None,
+        })
+        .await
+        .unwrap();
+        db.update_transfer_status(id, status, 40).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn unfinished_transfers_are_marked_failed_at_startup() {
+        let (db, dir) = temp_db().await;
+        for (id, status) in [
+            ("pending", "pending"),
+            ("running", "in_progress"),
+            ("paused", "paused"),
+            ("done", "completed"),
+            ("partial", "partial_success"),
+            ("cancelled", "cancelled"),
+            ("failed", "failed"),
+        ] {
+            add(&db, id, status).await;
+        }
+
+        assert_eq!(db.mark_interrupted().await.unwrap(), 3);
+
+        let status = |records: &[TransferRecord], id: &str| {
+            records.iter().find(|r| r.id == id).unwrap().status.clone()
+        };
+        let records = db.get_transfer_history(100, 0).await.unwrap();
+        for id in ["pending", "running", "paused"] {
+            assert_eq!(status(&records, id), "failed", "{} should be failed", id);
+        }
+        // Finished transfers keep their outcome, and progress is kept.
+        assert_eq!(status(&records, "done"), "completed");
+        assert_eq!(status(&records, "partial"), "partial_success");
+        assert_eq!(status(&records, "cancelled"), "cancelled");
+        assert_eq!(records.iter().find(|r| r.id == "running").unwrap().bytes_transferred, 40);
+        // Nothing left to mark on the next start.
+        assert_eq!(db.mark_interrupted().await.unwrap(), 0);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

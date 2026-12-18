@@ -822,6 +822,11 @@ pub fn run() {
                 match Database::new(&db_path).await {
                     Ok(db) => {
                         println!("Database initialized at {:?}", db_path);
+                        match db.mark_interrupted().await {
+                            Ok(0) => {}
+                            Ok(n) => println!("[Database] Marked {} interrupted transfer(s) as failed", n),
+                            Err(e) => println!("[Database] Failed to mark interrupted transfers: {:?}", e),
+                        }
                         Some(db)
                     }
                     Err(e) => {
