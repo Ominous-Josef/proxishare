@@ -30,6 +30,7 @@
       "deb",
       "rpm",
       "appimage",
+      "app",
       "dmg"
     ],
     "icon": [
