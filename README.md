@@ -79,7 +79,6 @@ Release builds also produce signed update bundles, so `tauri build` needs the up
 Worth knowing before you install:
 
 - **Desktop only.** There's no Android or iOS app yet.
-- **macOS: Apple Silicon only.** Intel Macs aren't supported yet.
 - **Same network only.** Devices find and reach each other on your local network; sending across the internet isn't supported.
 - **Unsigned installers.** The installers aren't code-signed by Apple or Microsoft, so your system may warn you on first install. The [release notes](https://github.com/Ominous-Josef/proxishare/releases/latest) explain how to continue.
 - **Not yet:** folder sync, and resuming a transfer after a disconnect.
@@ -93,7 +92,7 @@ https://github.com/Ominous-Josef/proxishare/releases/latest
 ## Platforms
 
 - Windows (.msi / .exe)
-- macOS, Apple Silicon (.dmg)
+- macOS, Apple Silicon and Intel (.dmg)
 - Linux (.AppImage / .deb / .rpm)
 
 ---
