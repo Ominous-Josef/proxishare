@@ -59,8 +59,13 @@ jobs:
             runner: ubuntu-22.04
           - name: Windows
             runner: windows-latest
+          # One universal app that runs natively on both Apple Silicon and
+          # Intel Macs. latest.json then points darwin-aarch64 and
+          # darwin-x86_64 (and their -app entries) at the same bundle.
           - name: macOS
             runner: macos-latest
+            rust-targets: aarch64-apple-darwin x86_64-apple-darwin
+            build-args: --target universal-apple-darwin
 
     runs-on: ${{ matrix.runner }}
 
@@ -79,6 +84,10 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
+
+      - name: Install Rust targets for a universal macOS app
+        if: matrix.rust-targets
+        run: rustup target add ${{ matrix.rust-targets }}
 
       - name: Cache cargo
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -123,7 +132,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          args: --config src-tauri/tauri.ci.conf.json
+          args: --config src-tauri/tauri.ci.conf.json ${{ matrix.build-args }}
           tagName: ${{ github.ref_name }}
           releaseName: "ProxiShare ${{ github.ref_name }}"
           releaseBody: "Download ProxiShare for your platform below."
