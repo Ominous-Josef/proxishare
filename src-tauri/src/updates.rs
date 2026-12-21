@@ -7,11 +7,16 @@
 //! Rust side so the rules, such as never installing during a transfer, can't
 //! be skipped by the UI.
 
-use crate::{AppState, TransferStatus};
+use crate::AppState;
+#[cfg(desktop)]
+use crate::TransferStatus;
 use serde::Serialize;
+#[cfg(desktop)]
 use std::collections::HashMap;
+#[cfg(desktop)]
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
+#[cfg(desktop)]
 use tauri::utils::config::BundleType;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Mutex;
@@ -24,7 +29,9 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 /// while a laptop sleeps, so one 24-hour sleep could take days to fire.
 const CLOCK_POLL: Duration = Duration::from_secs(60 * 60);
 /// Minimum bytes between progress events, so the UI isn't flooded.
+#[cfg(desktop)]
 const PROGRESS_STEP: u64 = 256 * 1024;
+#[cfg(desktop)]
 const RELEASE_PAGE: &str = "https://github.com/Ominous-Josef/proxishare/releases/tag/v";
 
 /// A newer version, as the UI sees it.
@@ -76,6 +83,7 @@ impl UpdateError {
     }
 }
 
+#[cfg(desktop)]
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct UpdateProgress {
@@ -89,6 +97,7 @@ pub struct UpdateState {
     #[cfg(desktop)]
     pending: Mutex<Option<tauri_plugin_updater::Update>>,
     info: Mutex<Option<UpdateInfo>>,
+    #[cfg(desktop)]
     installing: AtomicBool,
 }
 
@@ -98,6 +107,7 @@ pub struct UpdateState {
 /// admin password through pkexec), but for now they get a notice pointing to
 /// the release page instead. `None` is a dev build (`tauri dev`), which must
 /// never try to install a release over itself.
+#[cfg(desktop)]
 fn can_self_update(bundle: Option<BundleType>) -> bool {
     matches!(
         bundle,
@@ -106,6 +116,7 @@ fn can_self_update(bundle: Option<BundleType>) -> bool {
 }
 
 /// A transfer that an update would interrupt.
+#[cfg(desktop)]
 fn transfers_active(transfers: &HashMap<String, TransferStatus>) -> bool {
     transfers.values().any(|status| {
         matches!(
@@ -301,6 +312,7 @@ pub async fn install_update(
 mod tests {
     use super::*;
 
+    #[cfg(desktop)]
     #[test]
     fn only_self_contained_installs_update_themselves() {
         assert!(can_self_update(Some(BundleType::AppImage)));
@@ -313,6 +325,7 @@ mod tests {
         assert!(!can_self_update(None));
     }
 
+    #[cfg(desktop)]
     #[test]
     fn unfinished_transfers_block_installing() {
         let mut transfers = HashMap::new();

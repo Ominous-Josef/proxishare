@@ -5,44 +5,94 @@ on:
     tags:
       - "v*"
 
+# One run per tag: pushing the same tag again waits for the running build
+# instead of racing it to the same draft release.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
 jobs:
-  release:
+  # Clippy, tests and the frontend type-check, as on every pull request.
+  check:
+    uses: ./.github/workflows/check.yml
+
+  version:
+    name: Tag matches app version
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Compare versions
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          status=0
+          for found in \
+            "tauri.conf.json $(jq -r .version src-tauri/tauri.conf.json)" \
+            "package.json $(jq -r .version package.json)" \
+            "Cargo.toml $(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)"; do
+            set -- $found
+            if [ "$2" != "$tag" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME doesn't match version $2 in $1"
+              status=1
+            fi
+          done
+          exit $status
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: [check, version]
     permissions:
       contents: write
     strategy:
       fail-fast: false
       matrix:
-        platform: [macos-latest, ubuntu-22.04, windows-latest]
+        include:
+          # Built on the oldest supported Ubuntu on purpose: Linux apps only run
+          # on systems with a glibc at least as new as the one they were built
+          # against, so this keeps the AppImage, .deb and .rpm working on older
+          # distributions.
+          - name: Linux
+            runner: ubuntu-22.04
+          - name: Windows
+            runner: windows-latest
+          - name: macOS
+            runner: macos-latest
 
-    runs-on: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
+      # rustup is preinstalled on GitHub's runners.
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
 
       - name: Cache cargo
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             ~/.cargo
             src-tauri/target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: Install dependencies (Ubuntu only)
-        if: matrix.platform == 'ubuntu-22.04'
+      - name: Install system dependencies
+        if: matrix.name == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            libwebkit2gtk-4.0-dev \
             build-essential \
             curl \
             wget \
@@ -59,16 +109,45 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Build and Release
-        uses: tauri-apps/tauri-action@v0
+      # Built here, without any secrets, so no npm code runs while the signing
+      # key is in the environment. tauri.ci.conf.json then removes Tauri's
+      # beforeBuildCommand, so the next step doesn't build it again.
+      - name: Build frontend
+        run: npm run build
+
+      - name: Build, sign and upload
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Signs the update bundles; the app only installs updates with this signature.
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          args: --config src-tauri/tauri.ci.conf.json
           tagName: ${{ github.ref_name }}
           releaseName: "ProxiShare ${{ github.ref_name }}"
           releaseBody: "Download ProxiShare for your platform below."
           releaseDraft: true
           prerelease: false
+
+  # Fails the run unless the draft's latest.json covers every installer and
+  # every signature uses the app's key and this version. A build can succeed
+  # with only a warning while skipping its update files.
+  verify:
+    name: Check update files
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      # Draft releases are only visible with write access.
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Download update files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$GITHUB_REF_NAME" --dir release-files --pattern latest.json --pattern '*.sig'
+
+      - name: Verify
+        run: python3 -I scripts/verify-release.py release-files "${GITHUB_REF_NAME#v}"
