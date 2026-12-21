@@ -1,6 +1,6 @@
 # ProxiShare
 
-**ProxiShare** is a high-performance, secure, local peer-to-peer file sharing and synchronization application. It allows you to share massive files between devices on the same network instantly, completely bypassing the cloud. Your files never leave your network; the only outside connection ProxiShare makes is an update check, which you can turn off.
+**ProxiShare** is a high-performance, secure, local peer-to-peer file sharing application. It allows you to share massive files between devices on the same network instantly, completely bypassing the cloud. Your files never leave your network; the only outside connection ProxiShare makes is an update check, which you can turn off.
 
 ## Features
 
@@ -25,6 +25,8 @@
 - **Monitoring (`notify`):** Hooks directly into OS-level APIs (inotify/FSEvents/ReadDirectoryChangesW) for zero-overhead, real-time filesystem monitoring.
 
 ## Security
+
+How it all fits together, and what it doesn't protect against: [How ProxiShare protects you](SECURITY-MODEL.md). To report a vulnerability privately, see the [security policy](SECURITY.md).
 
 - **Verified device identity:** Each device has its own private key, created on first launch and never shared. Every connection uses mutual TLS 1.3 over QUIC, and both sides prove they hold their key.
 - **Key pinning at pairing:** Pairing records the other device's key. Afterwards, a device is only accepted if it holds that exact key. Someone who copies a paired device's name or ID is rejected before any file moves. When sending, a device at that address with the wrong key is refused during the connection handshake, before your device identifies itself.
@@ -72,6 +74,16 @@ npm run tauri build
 
 Release builds also produce signed update bundles, so `tauri build` needs the updater signing key in `TAURI_SIGNING_PRIVATE_KEY` (and its password in `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`). Without it the build stops after bundling. `npm run tauri dev` doesn't need the key.
 
+## Limitations
+
+Worth knowing before you install:
+
+- **Desktop only.** There's no Android or iOS app yet.
+- **macOS: Apple Silicon only.** Intel Macs aren't supported yet.
+- **Same network only.** Devices find and reach each other on your local network; sending across the internet isn't supported.
+- **Unsigned installers.** The installers aren't code-signed by Apple or Microsoft, so your system may warn you on first install. The [release notes](https://github.com/Ominous-Josef/proxishare/releases/latest) explain how to continue.
+- **Not yet:** folder sync, and resuming a transfer after a disconnect.
+
 ## Download
 
 Get the latest version here:
@@ -81,7 +93,7 @@ https://github.com/Ominous-Josef/proxishare/releases/latest
 ## Platforms
 
 - Windows (.msi / .exe)
-- macOS (.dmg / .app)
+- macOS, Apple Silicon (.dmg)
 - Linux (.AppImage / .deb / .rpm)
 
 ---
