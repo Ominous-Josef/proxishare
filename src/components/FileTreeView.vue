@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import FileTreeNode from './FileTreeNode.vue';
+import { formatBytes } from "../utils/format";
 
 const props = defineProps<{
   manifest: { relative_path: string; size: number }[];
@@ -93,13 +94,7 @@ const tree = computed(() => {
   return root;
 });
 
-const formatSize = (bytes: number) => {
-  if (bytes === 0) return "0 B";
-  const k = 1024;
-  const sizes = ["B", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
-};
+const formatSize = formatBytes;
 
 const expandedNodes = ref<Set<string>>(new Set([''])); // Root expanded by default
 

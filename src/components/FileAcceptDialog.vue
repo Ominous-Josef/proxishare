@@ -3,6 +3,7 @@ import { ref, onUnmounted, watch, computed } from "vue";
 import { FileDown, X } from "lucide-vue-next";
 import AppButton from "./AppButton.vue";
 import { formatCountdown } from "../utils/time";
+import { formatBytes } from "../utils/format";
 
 const props = defineProps<{
   isOpen: boolean;
@@ -32,13 +33,7 @@ watch(() => props.fileName, (val) => {
 const timeLeft = ref(300); // 5 minutes
 let timer: ReturnType<typeof setInterval> | null = null;
 
-const formatSize = (bytes: number) => {
-  if (bytes === 0) return "0 B";
-  const k = 1024;
-  const sizes = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-};
+const formatSize = formatBytes;
 
 const directoryInfo = computed(() => {
   if (!props.isDir) return '';

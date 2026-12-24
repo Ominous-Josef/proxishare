@@ -1,29 +1,15 @@
 <script setup lang="ts">
 import { listen } from "@tauri-apps/api/event";
-import {
-  Clock,
-  File,
-  Folder,
-  RefreshCw,
-  CheckCircle2,
-  XCircle,
-  AlertTriangle,
-  Circle,
-  Trash2,
-  Upload,
-  Download,
-  ChevronDown,
-  ChevronRight
-} from "lucide-vue-next";
+import { Clock, File, RefreshCw, Trash2 } from "lucide-vue-next";
 import AppButton from "./AppButton.vue";
 import FileTreeView from "./FileTreeView.vue";
+import TransferRow from "./TransferRow.vue";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import {
   TransferRecord,
   useFileTransfer,
 } from "../composables/useFileTransfer";
 import { useToast } from "../composables/useToast";
-import { formatTransferDate } from "../utils/time";
 
 const props = defineProps<{
   deviceId?: string | null;
@@ -130,14 +116,6 @@ watch(loadMoreTrigger, (el: HTMLElement | null) => {
   }
 });
 
-const formatBytes = (bytes: number) => {
-  if (bytes === 0) return "0 B";
-  const k = 1024;
-  const sizes = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
-};
-
 const handleClearHistory = async () => {
   await clearHistory();
   deviceHistory.value = [];
@@ -187,62 +165,14 @@ const handleClearHistory = async () => {
 
         <!-- List -->
         <TransitionGroup name="list" tag="div" class="flex flex-col relative w-full">
-          <div v-for="record in displayHistory" :key="record.id" class="flex flex-col w-full bg-surface-container-lowest">
-            <div
-              class="flex items-center gap-4 px-6 py-4 border-b border-white/5 hover:bg-white/5 transition-colors group">
-            <!-- Direction Icon -->
-            <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-              :class="record.direction === 'send' ? 'bg-primary/10 text-primary' : 'bg-secondary/10 text-secondary'">
-              <Upload v-if="record.direction === 'send'" class="w-5 h-5" />
-              <Download v-else class="w-5 h-5" />
-            </div>
-
-            <!-- Details -->
-            <div class="flex-1 min-w-0 flex flex-col justify-center">
-              <div class="flex items-center gap-2">
-                <Folder v-if="record.is_dir" class="w-4 h-4 text-on-surface-variant shrink-0" />
-                <File v-else class="w-4 h-4 text-on-surface-variant shrink-0" />
-                <div class="text-body-md font-medium text-on-surface truncate"
-                  :class="{ 'line-through opacity-60 text-on-surface-variant': record.file_exists === false }">{{
-                  record.file_name }}</div>
-              </div>
-              <div class="flex items-center gap-2 text-xs text-on-surface-variant/70 mt-1">
-                <span class="font-medium text-on-surface-variant">{{ formatBytes(record.total_size) }}</span>
-                <span class="w-1 h-1 rounded-full bg-outline-variant/50"></span>
-                <span v-if="record.is_dir">Folder</span>
-                <span v-else>File</span>
-                <span class="w-1 h-1 rounded-full bg-outline-variant/50"></span>
-                <span>{{ formatTransferDate(record.created_at) }}</span>
-                <span v-if="record.file_exists === false" class="text-danger flex items-center gap-1 font-medium ml-2">
-                  <AlertTriangle class="w-3 h-3" /> Missing
-                </span>
-              </div>
-            </div>
-
-            <!-- Status Icon -->
-            <div class="shrink-0 flex items-center justify-center w-8 h-8 rounded-full" :class="{
-              'text-success bg-success/10': record.status === 'completed',
-              'text-danger bg-danger/10': record.status === 'failed' || record.status === 'cancelled',
-              'text-accent-orange bg-accent-orange/10': record.status === 'in_progress' || record.status === 'paused',
-              'text-on-surface-variant bg-white/5': !['completed', 'failed', 'cancelled', 'in_progress', 'paused'].includes(record.status)
-            }">
-              <CheckCircle2 v-if="record.status === 'completed'" class="w-4 h-4" />
-              <XCircle v-else-if="record.status === 'failed'" class="w-4 h-4" />
-              <AlertTriangle v-else-if="record.status === 'cancelled'" class="w-4 h-4" />
-              <RefreshCw v-else-if="record.status === 'in_progress'" class="w-4 h-4 animate-spin" />
-              <PauseCircle v-else-if="record.status === 'paused'" class="w-4 h-4" />
-              <Circle v-else class="w-4 h-4" />
-            </div>
-
-            <!-- Expand Icon (if folder) -->
-            <button v-if="record.is_dir && record.folder_manifest"
-              class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors ml-2"
-              @click="toggleHistory(record.id)">
-              <ChevronDown v-if="expandedHistory.has(record.id)" class="w-5 h-5 text-on-surface-variant" />
-              <ChevronRight v-else class="w-5 h-5 text-on-surface-variant" />
-            </button>
-            <div v-else class="w-8 ml-2"></div>
-          </div>
+          <div v-for="record in displayHistory" :key="record.id" class="flex flex-col w-full border-b border-white/5 bg-surface-container-lowest hover:bg-white/5 transition-colors">
+            <TransferRow
+              :record="record"
+              :show-device="!deviceId"
+              :expandable="record.is_dir && !!record.folder_manifest"
+              :expanded="expandedHistory.has(record.id)"
+              @toggle="toggleHistory"
+            />
 
             <!-- Expanded Folder Tree -->
             <div v-if="expandedHistory.has(record.id) && record.folder_manifest"
