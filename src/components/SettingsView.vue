@@ -5,6 +5,8 @@ import SyncSettings from './SyncSettings.vue';
 import NetworkDiagnostics from './NetworkDiagnostics.vue';
 import AppButton from './AppButton.vue';
 import ToggleSwitch from './ToggleSwitch.vue';
+import SettingRow from './SettingRow.vue';
+import SettingSection from './SettingSection.vue';
 import { useSettings } from '../composables/useSettings';
 import { useUpdates } from '../composables/useUpdates';
 import { open } from '@tauri-apps/plugin-dialog';
@@ -72,130 +74,94 @@ const changeDownloadDir = async () => {
 
     <div v-else class="w-full flex flex-col gap-8">
       
-      <!-- General Section -->
-      <section class="bg-surface-container-high border border-white/5 rounded-2xl p-6 shadow-lg">
-        <h3 class="text-label-caps font-label-caps text-primary uppercase mb-6 flex items-center gap-2 tracking-widest">
-          <Monitor class="w-4 h-4" /> General
-        </h3>
-        
-        <div class="flex flex-col gap-6">
-          <div class="flex flex-col gap-2">
-            <label class="text-body-md font-medium text-on-surface">Device Name</label>
-            <p class="text-body-sm text-on-surface-variant mb-1">This is how you will appear to others on the local network.</p>
+      <SettingSection title="General" :icon="Monitor">
+        <SettingRow
+          label="Device name"
+          description="This is how you will appear to others on the local network."
+          stacked
+        >
+          <template #default="{ id, describedby }">
             <div class="relative">
-              <Monitor class="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" />
-              <input v-model="settings.device_name" @blur="saveSettings" type="text" class="w-full bg-surface-container border border-outline-variant/30 rounded-xl py-3 pl-10 pr-4 text-on-surface focus:border-primary focus:ring-1 focus:ring-primary transition-colors outline-none font-body-md" />
+              <Monitor class="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" aria-hidden="true" />
+              <input :id="id" v-model="settings.device_name" :aria-describedby="describedby" @blur="saveSettings" type="text" class="w-full bg-surface-container border border-outline-variant/30 rounded-xl py-3 pl-10 pr-4 text-on-surface focus:border-primary focus:ring-1 focus:ring-primary transition-colors outline-none font-body-md" />
             </div>
-          </div>
-          
-          <div class="h-px w-full bg-white/5"></div>
-          
-          <div class="flex flex-col gap-2">
-            <label class="text-body-md font-medium text-on-surface">Download Destination</label>
-            <div class="flex items-center gap-3">
-              <div class="flex-1 bg-surface-container border border-outline-variant/30 rounded-xl py-3 px-4 text-on-surface-variant font-code-display text-[13px] flex items-center gap-2 overflow-hidden">
-                <FolderOpen class="w-4 h-4 shrink-0" />
-                <span class="truncate">{{ settings.download_dir }}</span>
-              </div>
-              <AppButton variant="surface" @click="changeDownloadDir">
-                Change
-              </AppButton>
-            </div>
-          </div>
-        </div>
-      </section>
+          </template>
+        </SettingRow>
 
-      <!-- Security Section -->
-      <section class="bg-surface-container-high border border-white/5 rounded-2xl p-6 shadow-lg">
-        <h3 class="text-label-caps font-label-caps text-secondary uppercase mb-6 flex items-center gap-2 tracking-widest">
-          <Shield class="w-4 h-4" /> Security & Privacy
-        </h3>
-        
-        <div class="flex flex-col gap-6">
-          <div class="flex items-center justify-between gap-4">
-            <div>
-              <label class="text-body-md font-medium text-on-surface block">Discoverable on Local Network</label>
-              <p class="text-body-sm text-on-surface-variant mt-1">Allow unpaired devices on the same Wi-Fi to see this device.</p>
-            </div>
-            <ToggleSwitch v-model="settings.is_discoverable" label="Discoverable on local network" @change="saveSettings" />
-          </div>
-          
-          <div class="h-px w-full bg-white/5"></div>
-          
-          <div class="flex items-center justify-between gap-4">
-            <div>
-              <label class="text-body-md font-medium text-on-surface block">Auto-accept from Paired Devices</label>
-              <p class="text-body-sm text-on-surface-variant mt-1">Files from verified paired devices download without a prompt. Existing files are never overwritten; a numbered copy is saved instead.</p>
-            </div>
-            <ToggleSwitch v-model="settings.auto_accept" label="Auto-accept from paired devices" @change="saveSettings" />
-          </div>
-        </div>
-      </section>
+        <SettingRow label="Download destination" text-only>
+          <template #detail>
+            <p class="flex min-w-0 items-center gap-2 text-body-sm text-on-surface-variant font-code-display">
+              <FolderOpen class="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span class="truncate" :title="settings.download_dir">{{ settings.download_dir }}</span>
+            </p>
+          </template>
+          <AppButton variant="surface" @click="changeDownloadDir">Change</AppButton>
+        </SettingRow>
+      </SettingSection>
 
-      <!-- Updates Section -->
-      <section class="bg-surface-container-high border border-white/5 rounded-2xl p-6 shadow-lg">
-        <h3 class="text-label-caps font-label-caps text-primary uppercase mb-6 flex items-center gap-2 tracking-widest">
-          <RefreshCw class="w-4 h-4" /> Updates
-        </h3>
+      <SettingSection title="Security & Privacy" :icon="Shield" tone="secondary">
+        <SettingRow
+          label="Discoverable on local network"
+          description="Allow unpaired devices on the same Wi-Fi to see this device."
+        >
+          <template #default="{ id, describedby }">
+            <ToggleSwitch :id="id" v-model="settings.is_discoverable" :describedby="describedby" @change="saveSettings" />
+          </template>
+        </SettingRow>
 
-        <div class="flex flex-col gap-6">
-          <div class="flex items-center justify-between gap-4">
-            <div>
-              <label class="text-body-md font-medium text-on-surface block">Check for Updates Automatically</label>
-              <p class="text-body-sm text-on-surface-variant mt-1">
-                Shortly after starting, then once a day, ProxiShare asks GitHub whether a new version exists.
-                GitHub sees your IP address, but nothing about your files or devices.
-              </p>
-            </div>
-            <ToggleSwitch v-model="settings.check_for_updates" label="Check for updates automatically" @change="saveSettings" />
-          </div>
+        <SettingRow
+          label="Auto-accept from paired devices"
+          description="Files from verified paired devices download without a prompt. Existing files are never overwritten; a numbered copy is saved instead."
+        >
+          <template #default="{ id, describedby }">
+            <ToggleSwitch :id="id" v-model="settings.auto_accept" :describedby="describedby" @change="saveSettings" />
+          </template>
+        </SettingRow>
+      </SettingSection>
 
-          <div class="h-px w-full bg-white/5"></div>
+      <SettingSection title="Updates" :icon="RefreshCw">
+        <SettingRow
+          label="Check for updates automatically"
+          description="Shortly after starting, then once a day, ProxiShare asks GitHub whether a new version exists. GitHub sees your IP address, but nothing about your files or devices."
+        >
+          <template #default="{ id, describedby }">
+            <ToggleSwitch :id="id" v-model="settings.check_for_updates" :describedby="describedby" @change="saveSettings" />
+          </template>
+        </SettingRow>
 
-          <div class="flex flex-wrap items-center justify-between gap-4">
-            <div class="min-w-0">
-              <label class="text-body-md font-medium text-on-surface block">Current Version</label>
-              <p class="text-body-sm text-on-surface-variant mt-1 font-code-display">
-                {{ appVersion ? `v${appVersion}` : 'Unknown' }}
-              </p>
-              <p
-                v-if="checkMessage"
-                class="text-body-sm mt-2 truncate"
-                :class="checkStatus === 'error' ? 'text-danger' : checkStatus === 'found' ? 'text-primary' : 'text-on-surface-variant'"
-                :title="checkStatus === 'error' ? checkError?.message : checkMessage"
-                aria-live="polite"
-              >
-                {{ checkMessage }}
-              </p>
-            </div>
-            <AppButton variant="surface" :disabled="checkStatus === 'checking'" @click="checkNow">
-              <Loader2 v-if="checkStatus === 'checking'" class="w-4 h-4 animate-spin" />
-              <RefreshCw v-else class="w-4 h-4" />
-              {{ checkStatus === 'checking' ? 'Checking…' : 'Check now' }}
-            </AppButton>
-          </div>
-        </div>
-      </section>
+        <SettingRow label="Current version" text-only>
+          <template #detail>
+            <p class="text-body-sm text-on-surface-variant font-code-display">
+              {{ appVersion ? `v${appVersion}` : 'Unknown' }}
+            </p>
+            <p
+              v-if="checkMessage"
+              class="text-body-sm mt-1"
+              :class="checkStatus === 'error' ? 'text-danger' : checkStatus === 'found' ? 'text-primary' : 'text-on-surface-variant'"
+              :title="checkStatus === 'error' ? checkError?.message : undefined"
+              aria-live="polite"
+            >
+              {{ checkMessage }}
+            </p>
+          </template>
+          <AppButton variant="surface" :disabled="checkStatus === 'checking'" @click="checkNow">
+            <Loader2 v-if="checkStatus === 'checking'" class="w-4 h-4 animate-spin" aria-hidden="true" />
+            <RefreshCw v-else class="w-4 h-4" aria-hidden="true" />
+            {{ checkStatus === 'checking' ? 'Checking…' : 'Check now' }}
+          </AppButton>
+        </SettingRow>
+      </SettingSection>
 
-      <!-- Auto Sync Section -->
-      <section class="bg-surface-container-high border border-white/5 rounded-2xl p-6 shadow-lg">
-        <h3 class="text-label-caps font-label-caps text-success uppercase mb-6 flex items-center gap-2 tracking-widest">
-          <FolderSync class="w-4 h-4" /> Folder Sync
-        </h3>
+      <SettingSection title="Folder Sync" :icon="FolderSync" tone="success">
         <SyncSettings />
-      </section>
+      </SettingSection>
 
-      <!-- Appearance Section -->
-      <section class="bg-surface-container-high border border-white/5 rounded-2xl p-6 shadow-lg">
-        <h3 class="text-label-caps font-label-caps text-tertiary-fixed uppercase mb-6 flex items-center gap-2 tracking-widest">
-          <Palette class="w-4 h-4" /> Appearance
-        </h3>
-        
+      <SettingSection title="Appearance" :icon="Palette" tone="tertiary">
         <div>
-          <label class="text-body-md font-medium text-on-surface block mb-4">Theme Preference</label>
-          <div class="grid grid-cols-3 gap-4">
+          <p id="theme-label" class="text-body-md font-medium text-on-surface mb-4">Theme</p>
+          <div role="group" aria-labelledby="theme-label" class="grid grid-cols-3 gap-3 sm:gap-4">
             <!-- Light -->
-            <button @click="updateSettings({ theme: 'light' })" :class="['flex flex-col items-center gap-3 p-4 rounded-xl border transition-all', settings.theme === 'light' ? 'border-primary bg-primary/10 text-primary' : 'border-white/5 hover:border-primary/50 hover:bg-white/5 text-on-surface-variant hover:text-on-surface']">
+            <button type="button" :aria-pressed="settings.theme === 'light'" @click="updateSettings({ theme: 'light' })" :class="['flex flex-col items-center gap-3 p-4 rounded-xl border transition-all', settings.theme === 'light' ? 'border-primary bg-primary/10 text-primary' : 'border-white/5 hover:border-primary/50 hover:bg-white/5 text-on-surface-variant hover:text-on-surface']">
               <div class="w-full aspect-[4/3] bg-[#f4f4f5] rounded-lg border border-[#e4e4e7] flex flex-col gap-1 p-2 shadow-sm">
                 <div class="w-full h-2 bg-[#e4e4e7] rounded-sm"></div>
                 <div class="w-2/3 h-2 bg-[#d4d4d8] rounded-sm"></div>
@@ -204,7 +170,7 @@ const changeDownloadDir = async () => {
             </button>
             
             <!-- Dark -->
-            <button @click="updateSettings({ theme: 'dark' })" :class="['flex flex-col items-center gap-3 p-4 rounded-xl border transition-all', settings.theme === 'dark' ? 'border-primary bg-primary/10 text-primary' : 'border-white/5 hover:border-primary/50 hover:bg-white/5 text-on-surface-variant hover:text-on-surface']">
+            <button type="button" :aria-pressed="settings.theme === 'dark'" @click="updateSettings({ theme: 'dark' })" :class="['flex flex-col items-center gap-3 p-4 rounded-xl border transition-all', settings.theme === 'dark' ? 'border-primary bg-primary/10 text-primary' : 'border-white/5 hover:border-primary/50 hover:bg-white/5 text-on-surface-variant hover:text-on-surface']">
               <div class="w-full aspect-[4/3] bg-surface-container rounded-lg border border-outline-variant/30 flex flex-col gap-1 p-2 shadow-sm">
                 <div class="w-full h-2 bg-surface-bright rounded-sm"></div>
                 <div class="w-2/3 h-2 bg-primary/50 rounded-sm"></div>
@@ -213,7 +179,7 @@ const changeDownloadDir = async () => {
             </button>
             
             <!-- System -->
-            <button @click="updateSettings({ theme: 'system' })" :class="['flex flex-col items-center gap-3 p-4 rounded-xl border transition-all', settings.theme === 'system' ? 'border-primary bg-primary/10 text-primary' : 'border-white/5 hover:border-primary/50 hover:bg-white/5 text-on-surface-variant hover:text-on-surface']">
+            <button type="button" :aria-pressed="settings.theme === 'system'" @click="updateSettings({ theme: 'system' })" :class="['flex flex-col items-center gap-3 p-4 rounded-xl border transition-all', settings.theme === 'system' ? 'border-primary bg-primary/10 text-primary' : 'border-white/5 hover:border-primary/50 hover:bg-white/5 text-on-surface-variant hover:text-on-surface']">
               <div class="w-full aspect-[4/3] rounded-lg border border-outline-variant/30 flex overflow-hidden shadow-sm">
                 <div class="w-1/2 h-full bg-[#f4f4f5] border-r border-outline-variant/30"></div>
                 <div class="w-1/2 h-full bg-surface-container"></div>
@@ -222,15 +188,11 @@ const changeDownloadDir = async () => {
             </button>
           </div>
         </div>
-      </section>
+      </SettingSection>
 
-      <!-- Network Diagnostics Section -->
-      <section class="bg-surface-container-high border border-white/5 rounded-2xl p-6 shadow-lg mb-8">
-        <h3 class="text-label-caps font-label-caps text-on-surface-variant uppercase mb-6 flex items-center gap-2 tracking-widest">
-          <Activity class="w-4 h-4" /> Diagnostics
-        </h3>
+      <SettingSection title="Diagnostics" :icon="Activity" tone="neutral" class="mb-8">
         <NetworkDiagnostics />
-      </section>
+      </SettingSection>
 
     </div>
   </div>

@@ -1,8 +1,16 @@
 <script setup lang="ts">
+/**
+ * An on/off switch. Give it either an `id` that a visible <label for> points
+ * at (SettingRow does this), or a `label` for screen readers when there is no
+ * visible label.
+ */
 defineProps<{
   modelValue: boolean;
-  /** Accessible name, since the visible label sits outside the switch. */
-  label: string;
+  id?: string;
+  /** Accessible name, only needed when no visible label points at `id`. */
+  label?: string;
+  /** Id of the text that explains the setting. */
+  describedby?: string;
   disabled?: boolean;
 }>();
 
@@ -19,20 +27,26 @@ const onChange = (event: Event) => {
 </script>
 
 <template>
-  <label
-    class="relative inline-flex items-center shrink-0"
-    :class="disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'"
+  <span
+    class="relative inline-flex h-8 w-[52px] shrink-0"
+    :class="disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'"
   >
     <input
+      :id="id"
       type="checkbox"
-      class="sr-only peer"
+      role="switch"
+      class="peer absolute inset-0 m-0 h-full w-full cursor-[inherit] opacity-0"
       :checked="modelValue"
       :disabled="disabled"
       :aria-label="label"
+      :aria-describedby="describedby"
       @change="onChange"
     />
-    <div
-      class="w-11 h-6 bg-surface-bright rounded-full peer peer-focus-visible:ring-2 peer-focus-visible:ring-primary/60 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface-container-high peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"
-    ></div>
-  </label>
+    <span
+      aria-hidden="true"
+      class="pointer-events-none flex h-8 w-[52px] items-center rounded-full border-2 border-outline bg-surface-container-highest transition-colors peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary/60 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface-container-high peer-checked:[&>span]:h-6 peer-checked:[&>span]:w-6 peer-checked:[&>span]:translate-x-[18px] peer-checked:[&>span]:bg-on-primary"
+    >
+      <span class="ml-1 h-4 w-4 rounded-full bg-outline transition-all"></span>
+    </span>
+  </span>
 </template>
