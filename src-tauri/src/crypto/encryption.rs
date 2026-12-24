@@ -33,10 +33,13 @@ impl DeviceIdentity {
     pub fn load_or_create(dir: &Path) -> Result<Self, crate::GenericError> {
         let path = dir.join(IDENTITY_FILE);
         let key_pair = match std::fs::read(&path) {
-            Ok(bytes) => rcgen::KeyPair::from_der(&bytes)
-                .map_err(|e| format!("Device key at {:?} is unreadable: {}", path, e))?,
+            Ok(bytes) => rcgen::KeyPair::from_pkcs8_der_and_sign_algo(
+                &PrivatePkcs8KeyDer::from(bytes),
+                &rcgen::PKCS_ED25519,
+            )
+            .map_err(|e| format!("Device key at {:?} is unreadable: {}", path, e))?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                let key_pair = rcgen::KeyPair::generate(&rcgen::PKCS_ED25519)?;
+                let key_pair = rcgen::KeyPair::generate_for(&rcgen::PKCS_ED25519)?;
                 write_private_file(&path, &key_pair.serialize_der())?;
                 println!("[Identity] Generated a new device key at {:?}", path);
                 key_pair
@@ -48,17 +51,15 @@ impl DeviceIdentity {
 
     /// A throwaway identity (tests and tooling).
     pub fn generate_ephemeral() -> Result<Self, crate::GenericError> {
-        Self::from_key_pair(rcgen::KeyPair::generate(&rcgen::PKCS_ED25519)?)
+        Self::from_key_pair(rcgen::KeyPair::generate_for(&rcgen::PKCS_ED25519)?)
     }
 
     fn from_key_pair(key_pair: rcgen::KeyPair) -> Result<Self, crate::GenericError> {
-        let mut params = rcgen::CertificateParams::new(vec!["proxishare.local".to_string()]);
-        params.alg = &rcgen::PKCS_ED25519;
-        params.key_pair = Some(key_pair);
-        let cert = rcgen::Certificate::from_params(params)?;
+        let params = rcgen::CertificateParams::new(vec!["proxishare.local".to_string()])?;
+        let cert = params.self_signed(&key_pair)?;
 
-        let cert_der = cert.serialize_der()?;
-        let key_der = cert.serialize_private_key_der();
+        let cert_der = cert.der().to_vec();
+        let key_der = key_pair.serialize_der();
         let fingerprint = fingerprint_of(&cert_der)?;
         Ok(Self {
             cert_der,
@@ -340,6 +341,23 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A key file written by 1.3.x (rcgen 0.12) must load to the same
+    /// fingerprint forever, or every existing pairing breaks.
+    #[test]
+    fn key_files_from_older_versions_keep_their_fingerprint() {
+        let dir = temp_dir();
+        std::fs::write(dir.join(IDENTITY_FILE), include_bytes!("testdata/identity-rcgen-0.12.key")).unwrap();
+        let identity = DeviceIdentity::load_or_create(&dir).unwrap();
+        assert_eq!(
+            identity.fingerprint,
+            include_str!("testdata/fingerprint-rcgen-0.12.txt").trim()
+        );
+        // And the key still signs: a full handshake works.
+        let peer = DeviceIdentity::generate_ephemeral().unwrap();
+        let group = handshake_tests::negotiated_group(peer.get_client_config().unwrap(), identity.get_server_config().unwrap());
+        assert_eq!(group, rustls::NamedGroup::X25519MLKEM768);
+    }
+
     #[test]
     fn corrupt_key_file_is_an_error_not_a_new_identity() {
         let dir = temp_dir();
@@ -597,7 +615,7 @@ mod handshake_tests {
 
     /// Runs a TLS 1.3 handshake in memory and returns the key exchange group
     /// both sides settled on. (QUIC uses the same rustls configs.)
-    fn negotiated_group(client: rustls::ClientConfig, server: rustls::ServerConfig) -> rustls::NamedGroup {
+    pub(super) fn negotiated_group(client: rustls::ClientConfig, server: rustls::ServerConfig) -> rustls::NamedGroup {
         let name = ServerName::try_from("proxishare.local").unwrap();
         let mut client = rustls::ClientConnection::new(Arc::new(client), name).unwrap();
         let mut server = rustls::ServerConnection::new(Arc::new(server)).unwrap();
