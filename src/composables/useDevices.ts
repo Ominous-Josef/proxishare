@@ -27,7 +27,6 @@ export function useDevices() {
   const startDiscovery = async () => {
     try {
       await invoke("start_discovery");
-      isDiscovering.value = true;
       error.value = null;
       fetchDevices();
     } catch (e) {
@@ -85,7 +84,10 @@ export function useDevices() {
   };
 
   onMounted(() => {
-    startDiscovery();
+    // A timed scan, like the Scan button. Discovery itself keeps running in the
+    // background; `isDiscovering` only covers the scan window, so it used to
+    // stick at true (and keep the Scan button disabled) after startup.
+    triggerScan();
     // Poll every 15 seconds for updates in the background instead of aggressively every 3s
     pollInterval = window.setInterval(fetchDevices, 15000);
   });

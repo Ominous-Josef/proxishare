@@ -8,7 +8,6 @@ import AppDialog from "./AppDialog.vue";
 import DeviceRow from "./DeviceRow.vue";
 import ActiveTransferRow from "./ActiveTransferRow.vue";
 import { useSettings } from "../composables/useSettings";
-import { isRecentlySeen } from "../utils/time";
 import { useFileTransfer } from "../composables/useFileTransfer";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 
@@ -31,22 +30,11 @@ const { settings } = useSettings();
 // wide windows), so don't repeat them here.
 const activeTransfers = computed(() => transfers.value.filter((t) => t.deviceId !== props.selectedId));
 
-// Segregate devices based on active status/reachability
-// Keep devices active if seen in the last 120 seconds (to account for slower 15s polling) or if they are currently selected
-const activeDevices = computed(() => {
-  return props.devices.filter(d => {
-    const recentlySeen = isRecentlySeen(d.last_seen);
-    return d.isReachable || recentlySeen || d.id === props.selectedId;
-  });
-});
-
-
-const savedDevices = computed(() => {
-  return props.devices.filter(d => {
-    const recentlySeen = isRecentlySeen(d.last_seen);
-    return !d.isReachable && !recentlySeen && d.id !== props.selectedId;
-  });
-});
+// Nearby: reachable now or announced recently. The selected device used to
+// stay here even when offline, which read wrong once the list stayed on
+// screen beside the device's page; it now moves to Saved, still highlighted.
+const activeDevices = computed(() => props.devices.filter(isDeviceOnline));
+const savedDevices = computed(() => props.devices.filter((d) => !isDeviceOnline(d)));
 
 const showManualConnect = ref(false);
 const manualIp = ref("");
