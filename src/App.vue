@@ -13,6 +13,7 @@ import FileAcceptDialog from "./components/FileAcceptDialog.vue";
 import AppButton from "./components/AppButton.vue";
 import AppDialog from "./components/AppDialog.vue";
 import AppNav, { type NavView } from "./components/AppNav.vue";
+import PageHeader from "./components/PageHeader.vue";
 import ToastNotification from "./components/ToastNotification.vue";
 import UpdateBanner from "./components/UpdateBanner.vue";
 import { useUpdates } from "./composables/useUpdates";
@@ -295,12 +296,15 @@ const handleRejectFile = async (transferId: string) => {
     <!-- Main Canvas Content -->
     <main class="flex-1 min-h-0 min-w-0 flex flex-col relative overflow-y-auto">
       <UpdateBanner />
-      <div class="flex-1 px-4 py-6 sm:px-6 lg:p-8 flex flex-col items-center">
+      <!-- One frame for every page: full width with the same padding, capped at
+           1600px (centred beyond that) so ultrawide windows keep rows readable.
+           Pages fill it; none sets its own width. -->
+      <div class="mx-auto flex w-full max-w-[1600px] flex-1 flex-col px-4 py-6 sm:px-6 lg:p-8">
         
         <!-- Share: list and device side by side from 1024px, one at a time below. -->
         <div
           v-if="currentView === 'devices' || currentView === 'device-details'"
-          class="flex w-full max-w-[900px] gap-8 lg:max-w-6xl"
+          class="flex w-full gap-8"
         >
           <div
             class="w-full min-w-0 flex-col lg:sticky lg:top-0 lg:flex lg:max-h-[calc(100dvh-4rem)] lg:w-[360px] lg:shrink-0 lg:self-start lg:overflow-y-auto xl:w-[400px]"
@@ -337,18 +341,12 @@ const handleRejectFile = async (transferId: string) => {
           </div>
         </div>
 
-        <template v-else-if="currentView === 'transfers'">
-          <div class="flex-1 flex flex-col min-h-0 relative z-10 w-full max-w-7xl mx-auto">
-            <h2 class="text-headline-lg font-headline-lg text-on-surface tracking-tight mb-6">History</h2>
-            <TransfersView :device-id="null" :device-name="'All History'" />
-          </div>
-        </template>
+        <div v-else-if="currentView === 'transfers'" class="flex w-full flex-col gap-6">
+          <PageHeader title="History" description="Files you've sent and received, newest first." />
+          <TransfersView :device-id="null" />
+        </div>
 
-        <template v-else-if="currentView === 'settings'">
-          <div class="w-full flex justify-center">
-            <SettingsView />
-          </div>
-        </template>
+        <SettingsView v-else-if="currentView === 'settings'" />
 
       </div>
 

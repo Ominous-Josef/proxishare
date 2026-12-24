@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Settings, Monitor, Shield, Palette, FolderOpen, Activity, FolderSync, Loader2, RefreshCw } from 'lucide-vue-next';
+import { Monitor, Shield, Palette, FolderOpen, Activity, FolderSync, Loader2, RefreshCw } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import SyncSettings from './SyncSettings.vue';
 import NetworkDiagnostics from './NetworkDiagnostics.vue';
@@ -7,6 +7,7 @@ import AppButton from './AppButton.vue';
 import ToggleSwitch from './ToggleSwitch.vue';
 import SettingRow from './SettingRow.vue';
 import SettingSection from './SettingSection.vue';
+import PageHeader from './PageHeader.vue';
 import { useSettings } from '../composables/useSettings';
 import { useUpdates } from '../composables/useUpdates';
 import { open } from '@tauri-apps/plugin-dialog';
@@ -56,23 +57,15 @@ const changeDownloadDir = async () => {
 </script>
 
 <template>
-  <div class="w-full max-w-4xl flex flex-col items-center p-4">
-    
-    <header class="w-full flex items-center justify-between mb-8">
-      <div>
-        <h2 class="text-headline-lg font-headline-lg text-primary-fixed tracking-tight">Settings</h2>
-        <p class="text-body-md font-body-md text-on-surface-variant mt-1">Manage your local sharing preferences and security.</p>
-      </div>
-      <div class="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
-        <Settings class="w-6 h-6 text-primary" />
-      </div>
-    </header>
+  <div class="flex w-full flex-col gap-6">
+    <PageHeader title="Settings" description="How this device appears to others, what it accepts, and how it updates." />
 
     <div v-if="isLoading" class="w-full flex justify-center py-24">
       <Loader2 class="w-8 h-8 animate-spin text-primary/50" />
     </div>
 
-    <div v-else class="w-full flex flex-col gap-8">
+    <!-- Cards flow into as many ~26rem columns as fit (one on narrow windows). -->
+    <div v-else class="columns-1 gap-6 md:columns-[26rem] [&>*]:mb-6 [&>*]:break-inside-avoid">
       
       <SettingSection title="General" :icon="Monitor">
         <SettingRow
@@ -190,7 +183,7 @@ const changeDownloadDir = async () => {
         </div>
       </SettingSection>
 
-      <SettingSection title="Diagnostics" :icon="Activity" tone="neutral" class="mb-8">
+      <SettingSection title="Diagnostics" :icon="Activity" tone="neutral">
         <NetworkDiagnostics />
       </SettingSection>
 

@@ -5,6 +5,7 @@ import { isDeviceOnline, type Device } from "../composables/useDevices";
 import { MonitorSmartphone, Radar, Network, Activity, Loader2 } from "lucide-vue-next";
 import AppButton from "./AppButton.vue";
 import AppDialog from "./AppDialog.vue";
+import PageHeader from "./PageHeader.vue";
 import DeviceRow from "./DeviceRow.vue";
 import ActiveTransferRow from "./ActiveTransferRow.vue";
 import { useSettings } from "../composables/useSettings";
@@ -111,14 +112,11 @@ onUnmounted(() => {
 <template>
   <div class="w-full shrink-0 select-none flex flex-col gap-6 [&>*]:shrink-0">
     
-    <header class="flex flex-col gap-4">
-      <div class="min-w-0">
-        <h2 class="text-headline-xl font-headline-xl text-on-surface">Devices</h2>
-        <p class="mt-1 text-body-md text-on-surface-variant [overflow-wrap:anywhere]">
-          Visible to others as <span class="font-medium text-on-surface">{{ settings.device_name }}</span>
-        </p>
-      </div>
-      <div class="flex flex-wrap items-center gap-3">
+    <PageHeader title="Devices">
+      <template #description>
+        Visible to others as <span class="font-medium text-on-surface">{{ settings.device_name }}</span>
+      </template>
+      <template #actions>
         <AppButton
           :disabled="isDiscovering"
           :variant="isDiscovering ? 'surface-variant' : 'primary'"
@@ -132,8 +130,8 @@ onUnmounted(() => {
           <Network class="h-5 w-5 shrink-0" aria-hidden="true" />
           <span class="whitespace-nowrap">Add by address</span>
         </AppButton>
-      </div>
-    </header>
+      </template>
+    </PageHeader>
 
     <section v-if="activeTransfers.length > 0" aria-labelledby="active-transfers-title" class="flex flex-col overflow-hidden rounded-2xl border border-white/5 bg-surface-container-low">
       <h3 id="active-transfers-title" class="flex items-center gap-2 border-b border-white/5 bg-primary/5 px-4 py-3 text-body-md font-medium text-primary sm:px-5">
