@@ -19,7 +19,7 @@ import { useUpdates } from "./composables/useUpdates";
 import { useDevices } from "./composables/useDevices";
 import { useToast } from "./composables/useToast";
 import { useSettings } from "./composables/useSettings";
-import { KeyRound } from "lucide-vue-next";
+import { KeyRound, MonitorSmartphone } from "lucide-vue-next";
 
 type View = "devices" | "transfers" | "settings" | "device-details";
 
@@ -74,6 +74,8 @@ const fileOffer = ref<{
 const selectedDevice = computed(
   () => devices.value.find((d) => d.id === selectedId.value) || null
 );
+// On narrow windows the device page replaces the list.
+const showingDevice = computed(() => currentView.value === "device-details" && selectedDevice.value !== null);
 
 const handleSelect = (id: string) => {
   selectedId.value = id;
@@ -295,9 +297,15 @@ const handleRejectFile = async (transferId: string) => {
       <UpdateBanner />
       <div class="flex-1 px-4 py-6 sm:px-6 lg:p-8 flex flex-col items-center">
         
-        <template v-if="currentView === 'devices'">
-          <!-- Device List -->
-          <div class="w-full max-w-[900px]">
+        <!-- Share: list and device side by side from 1024px, one at a time below. -->
+        <div
+          v-if="currentView === 'devices' || currentView === 'device-details'"
+          class="flex w-full max-w-[900px] gap-8 lg:max-w-6xl"
+        >
+          <div
+            class="w-full min-w-0 flex-col lg:sticky lg:top-0 lg:flex lg:max-h-[calc(100dvh-4rem)] lg:w-[360px] lg:shrink-0 lg:self-start lg:overflow-y-auto xl:w-[400px]"
+            :class="showingDevice ? 'hidden' : 'flex'"
+          >
             <DeviceList
               :devices="devices"
               :selected-id="selectedId"
@@ -307,16 +315,27 @@ const handleRejectFile = async (transferId: string) => {
               @scan="triggerScan"
             />
           </div>
-        </template>
 
-        <template v-else-if="currentView === 'device-details' && selectedDevice">
-          <DeviceDetailsView
-            :device="selectedDevice"
-            @back="currentView = 'devices'; selectedId = null"
-            @pair="handlePair"
-            @forget="handleForget"
-          />
-        </template>
+          <div class="min-w-0 flex-1 lg:flex" :class="showingDevice ? 'flex' : 'hidden'">
+            <DeviceDetailsView
+              v-if="selectedDevice"
+              :device="selectedDevice"
+              @back="currentView = 'devices'; selectedId = null"
+              @pair="handlePair"
+              @forget="handleForget"
+            />
+            <div
+              v-else
+              class="flex w-full flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-outline-variant/40 px-6 py-16 text-center lg:min-h-[420px]"
+            >
+              <MonitorSmartphone class="h-10 w-10 text-on-surface-variant/50" aria-hidden="true" />
+              <p class="text-body-lg font-medium text-on-surface">Choose a device</p>
+              <p class="max-w-xs text-body-sm text-on-surface-variant">
+                Pick a device on the left to send it files and see what you've shared with it.
+              </p>
+            </div>
+          </div>
+        </div>
 
         <template v-else-if="currentView === 'transfers'">
           <div class="flex-1 flex flex-col min-h-0 relative z-10 w-full max-w-7xl mx-auto">

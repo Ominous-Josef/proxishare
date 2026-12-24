@@ -132,7 +132,7 @@ const handleClearHistory = async () => {
       <div class="flex justify-between items-center px-6 py-4 border-b border-white/5 bg-surface-container/50">
         <h3 class="flex items-center gap-2 text-body-md font-medium text-on-surface">
           <Clock class="w-4 h-4 text-on-surface-variant" />
-          {{ deviceId ? `History with ${deviceName || "Device"}` : "Transfer History" }}
+          {{ deviceId ? `History with ${deviceName || "this device"}` : "All devices" }}
         </h3>
         <div class="flex items-center gap-2">
           <AppButton v-if="deviceId" variant="surface" size="icon" @click="loadData(true)"

@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { onMounted, onUnmounted, ref } from "vue";
+import { isRecentlySeen } from "../utils/time";
 
 export interface Device {
   id: string;
@@ -13,6 +14,9 @@ export interface Device {
   isTrusted?: boolean;
   isReachable?: boolean;
 }
+
+/** Reachable now, or announced on the network recently. */
+export const isDeviceOnline = (d: Device): boolean => Boolean(d.isReachable) || isRecentlySeen(d.last_seen);
 
 export function useDevices() {
   const devices = ref<Device[]>([]);
