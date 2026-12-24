@@ -93,9 +93,8 @@ impl DiscoveryService {
         let current_name = self.device_name.read().clone();
         let instance_name = format!("{}_{}", current_name, short_id(&self.device_id));
 
-        // Get all local IPs to register with mDNS
+        // Our IPv4 addresses, shared in the TXT record for cross-interface discovery.
         let local_ips = get_local_ips();
-        let ip_str = local_ips.first().cloned().unwrap_or_default();
 
         println!("[mDNS] Broadcasting on interfaces: {:?}", local_ips);
 
@@ -112,15 +111,20 @@ impl DiscoveryService {
         // Remove consecutive dashes and trailing/leading dashes
         let safe_hostname = safe_hostname.replace("--", "-").trim_matches('-').to_string();
 
-        // Passing the actual IP is crucial for mDNS to advertise correctly on Linux.
+        // mdns-sd announces and answers only on interfaces whose subnet holds one
+        // of the service's addresses. Registering a single address made this
+        // device invisible on every other interface (Ethernet + Wi-Fi, or a
+        // VPN/Docker/Hyper-V adapter listed first). `enable_addr_auto` registers
+        // every non-loopback address and follows interfaces as they come and go.
         let service_info = ServiceInfo::new(
             service_type,
             &instance_name,
             &format!("{}.local.", safe_hostname),
-            &ip_str, 
+            "",
             self.port,
             Some(properties),
-        )?;
+        )?
+        .enable_addr_auto();
 
         let fullname = service_info.get_fullname().to_string();
         self.mdns.register(service_info)?;
