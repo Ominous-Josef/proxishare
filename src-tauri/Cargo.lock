@@ -3260,7 +3260,7 @@ dependencies = [
  "notify",
  "parking_lot",
  "quinn",
- "rand 0.8.7",
+ "rand 0.10.2",
  "rcgen",
  "rustls",
  "serde",
