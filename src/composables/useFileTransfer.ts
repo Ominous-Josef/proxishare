@@ -175,18 +175,11 @@ export function useFileTransfer() {
     });
   };
 
-  // Listen for history updates
-  const setupHistoryListener = async () => {
-    await listen("history-updated", async () => {
-      console.log("[FileTransfer] History update event received, reloading...");
-      await loadHistory();
-    });
-  };
-
+  // History reloads are left to the views that show it (TransfersView pages
+  // through it); a reload here raced theirs and reset the list to 100 rows.
   if (!listenersStarted) {
     listenersStarted = true;
     setupProgressListener();
-    setupHistoryListener();
   }
 
   const sendFile = async (
@@ -303,6 +296,8 @@ export function useFileTransfer() {
       history.value = [];
     } catch (e) {
       console.error("Failed to clear history:", e);
+      // The caller tells the user; the list was not cleared.
+      throw e;
     }
   };
 

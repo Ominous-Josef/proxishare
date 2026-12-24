@@ -2,8 +2,10 @@
 import { listen } from "@tauri-apps/api/event";
 import { Clock, File, RefreshCw, Trash2 } from "lucide-vue-next";
 import AppButton from "./AppButton.vue";
+import AppDialog from "./AppDialog.vue";
 import FileTreeView from "./FileTreeView.vue";
 import TransferRow from "./TransferRow.vue";
+import { transferColumns } from "./transferTable";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import {
   TransferRecord,
@@ -21,6 +23,7 @@ const { addToast } = useToast();
 const deviceHistory = ref<TransferRecord[]>([]);
 const isLoading = ref(false);
 const showClearConfirm = ref(false);
+const isClearing = ref(false);
 const currentPage = ref(0);
 const PAGE_SIZE = 20;
 const hasMore = ref(true);
@@ -88,25 +91,32 @@ const loadData = async (reset = false) => {
   }
 };
 
-onMounted(async () => {
-  await loadData(true);
+// Registered up front: hooks added after an await inside onMounted are never
+// called, which leaked this listener and the observer on every visit.
+let unlistenHistory: (() => void) | null = null;
+let unmounted = false;
+onUnmounted(() => {
+  unmounted = true;
+  unlistenHistory?.();
+  observer?.disconnect();
+});
 
+onMounted(async () => {
   observer = new IntersectionObserver((entries) => {
     if (entries[0].isIntersecting && hasMore.value && !isLoading.value) {
       loadData(false);
     }
   }, { rootMargin: '200px' });
+  if (loadMoreTrigger.value) observer.observe(loadMoreTrigger.value);
 
   const unlisten = await listen("history-updated", async () => {
     await loadData(true);
   });
+  // Left while the listener was being set up.
+  if (unmounted) unlisten();
+  else unlistenHistory = unlisten;
 
-  onUnmounted(() => {
-    unlisten();
-    if (observer) {
-      observer.disconnect();
-    }
-  });
+  await loadData(true);
 });
 
 watch(loadMoreTrigger, (el: HTMLElement | null) => {
@@ -116,10 +126,21 @@ watch(loadMoreTrigger, (el: HTMLElement | null) => {
   }
 });
 
+const closeClearConfirm = () => {
+  if (!isClearing.value) showClearConfirm.value = false;
+};
+
 const handleClearHistory = async () => {
-  await clearHistory();
-  deviceHistory.value = [];
-  showClearConfirm.value = false;
+  isClearing.value = true;
+  try {
+    await clearHistory();
+    deviceHistory.value = [];
+    showClearConfirm.value = false;
+  } catch (e: unknown) {
+    addToast(`Couldn't clear the history: ${String(e)}`, "error");
+  } finally {
+    isClearing.value = false;
+  }
 };
 </script>
 
@@ -163,24 +184,42 @@ const handleClearHistory = async () => {
           <p class="text-sm">No completed transfers yet</p>
         </div>
 
-        <!-- List -->
-        <TransitionGroup name="list" tag="div" class="flex flex-col relative w-full">
-          <div v-for="record in displayHistory" :key="record.id" class="flex flex-col w-full border-b border-white/5 bg-surface-container-lowest hover:bg-white/5 transition-colors">
-            <TransferRow
-              :record="record"
-              :show-device="!deviceId"
-              :expandable="record.is_dir && !!record.folder_manifest"
-              :expanded="expandedHistory.has(record.id)"
-              @toggle="toggleHistory"
-            />
-
-            <!-- Expanded Folder Tree -->
-            <div v-if="expandedHistory.has(record.id) && record.folder_manifest"
-              class="px-6 py-4 border-b border-white/5 bg-surface-container-low/50">
-              <FileTreeView :manifest="getParsedManifest(record.folder_manifest)" :force-completed="true" />
+        <!-- Table: two-line rows when narrow, columns from 880px (by its own width). -->
+        <div v-if="displayHistory.length > 0" class="@container w-full">
+          <div role="table" :aria-label="deviceId ? `History with ${deviceName || 'this device'}` : 'Transfer history'" class="w-full">
+            <div role="rowgroup" class="hidden @min-[880px]:block">
+              <div
+                role="row"
+                class="grid items-center gap-x-3 border-b border-white/5 px-4 py-2.5 text-label-caps font-label-caps uppercase text-on-surface-variant sm:px-5"
+                :class="transferColumns(!deviceId)"
+              >
+                <span role="columnheader" class="col-span-2">Name</span>
+                <span v-if="!deviceId" role="columnheader">Device</span>
+                <span role="columnheader" class="text-right">Size</span>
+                <span role="columnheader">Status</span>
+                <span role="columnheader" class="text-right">When</span>
+                <span role="columnheader"><span class="sr-only">Files</span></span>
+              </div>
             </div>
+
+            <TransitionGroup name="list" tag="div" role="rowgroup" class="relative flex w-full flex-col">
+              <div v-for="record in displayHistory" :key="record.id" class="flex w-full flex-col border-b border-white/5 bg-surface-container-lowest transition-colors hover:bg-white/5">
+                <TransferRow
+                  :record="record"
+                  :show-device="!deviceId"
+                  :expandable="record.is_dir && !!record.folder_manifest"
+                  :expanded="expandedHistory.has(record.id)"
+                  @toggle="toggleHistory"
+                />
+                <div v-if="expandedHistory.has(record.id) && record.folder_manifest" role="row" class="border-t border-white/5 bg-surface-container-low/50 px-4 py-4 sm:px-6">
+                  <div role="cell">
+                    <FileTreeView :manifest="getParsedManifest(record.folder_manifest)" :force-completed="true" />
+                  </div>
+                </div>
+              </div>
+            </TransitionGroup>
           </div>
-        </TransitionGroup>
+        </div>
 
         <!-- Load More Trigger -->
         <div ref="loadMoreTrigger" class="flex justify-center py-6 min-h-[60px]">
@@ -191,48 +230,23 @@ const handleClearHistory = async () => {
     </div>
   </div>
 
-  <!-- Clear Confirmation Modal -->
-  <Transition name="fade">
-    <div v-if="showClearConfirm"
-      class="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
-      @click.self="showClearConfirm = false">
-      <div
-        class="bg-surface-container-high rounded-xl p-6 border border-white/10 shadow-2xl text-center max-w-sm w-full mx-4">
-        <p class="text-on-surface mb-6 font-medium">Clear all transfer history?</p>
-        <div class="flex gap-3 w-full pt-2">
-          <AppButton variant="surface" class="flex-1" @click="showClearConfirm = false">
-            Cancel
-          </AppButton>
-          <AppButton variant="danger" class="flex-1" @click="handleClearHistory">
-            Clear All
-          </AppButton>
-        </div>
-      </div>
-    </div>
-  </Transition>
+  <AppDialog
+    :open="showClearConfirm"
+    title="Clear all transfer history?"
+    description="This removes the list on this device only. Received files stay where they were saved."
+    :icon="Trash2"
+    @close="closeClearConfirm"
+  >
+    <template #actions>
+      <AppButton variant="outline" :disabled="isClearing" @click="closeClearConfirm">Cancel</AppButton>
+      <AppButton variant="danger" :disabled="isClearing" @click="handleClearHistory">
+        {{ isClearing ? "Clearing…" : "Clear history" }}
+      </AppButton>
+    </template>
+  </AppDialog>
 </template>
 
 <style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-
-@keyframes shimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-
-  100% {
-    transform: translateX(100%);
-  }
-}
-
 .list-enter-active,
 .list-leave-active {
   transition: all 0.4s ease;
