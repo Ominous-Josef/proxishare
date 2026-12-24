@@ -2,8 +2,9 @@
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import type { Device } from "../composables/useDevices";
-import { MonitorSmartphone, Radar, Network, Activity, Upload, Download, PauseCircle, PlayCircle, XCircle } from "lucide-vue-next";
+import { MonitorSmartphone, Radar, Network, Activity, Upload, Download, PauseCircle, PlayCircle, XCircle, Loader2 } from "lucide-vue-next";
 import AppButton from "./AppButton.vue";
+import AppDialog from "./AppDialog.vue";
 import DeviceRow from "./DeviceRow.vue";
 import { formatTimeRemaining, isRecentlySeen } from "../utils/time";
 import { useFileTransfer } from "../composables/useFileTransfer";
@@ -54,16 +55,28 @@ const manualIp = ref("");
 const isConnecting = ref(false);
 const manualConnectError = ref("");
 
+const openManualConnect = () => {
+  manualConnectError.value = "";
+  showManualConnect.value = true;
+};
+
+// Not while connecting: the result would land in a dialog that's gone.
+const closeManualConnect = () => {
+  if (isConnecting.value) return;
+  showManualConnect.value = false;
+};
+
 const connectManually = async () => {
-  if (!manualIp.value) return;
+  const ip = manualIp.value.trim();
+  if (!ip || isConnecting.value) return;
   isConnecting.value = true;
   manualConnectError.value = "";
   try {
-    await invoke("add_device_manually", { ip: manualIp.value });
+    await invoke("add_device_manually", { ip });
     showManualConnect.value = false;
     manualIp.value = "";
-  } catch (e: any) {
-    manualConnectError.value = typeof e === 'string' ? e : "Connection failed";
+  } catch (e: unknown) {
+    manualConnectError.value = typeof e === "string" ? e : "Couldn't connect to that address.";
   } finally {
     isConnecting.value = false;
   }
@@ -122,7 +135,7 @@ onUnmounted(() => {
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <AppButton 
-          @click="showManualConnect = true"
+          @click="openManualConnect"
           variant="outline"
           class="flex items-center gap-2 shrink-0 border-outline/50 hover:bg-surface-variant/30"
         >
@@ -270,33 +283,41 @@ onUnmounted(() => {
       </div>
     </div>
     
-    <!-- Manual Connect Dialog -->
-    <div v-if="showManualConnect" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" @click.self="showManualConnect = false">
-      <div class="bg-surface border border-outline-variant/30 rounded-3xl p-6 w-full max-w-sm shadow-2xl relative overflow-hidden" @click.stop>
-        <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-secondary"></div>
-        
-        <h3 class="font-headline-sm text-headline-sm text-on-surface mb-2">Add a device by address</h3>
-        <p class="font-body-md text-on-surface-variant mb-6">Enter the IP address of the device you want to connect to.</p>
-        
-        <div class="mb-6 space-y-2">
-          <input 
-            v-model="manualIp"
-            type="text" 
-            placeholder="e.g. 192.168.0.100" 
-            class="w-full bg-surface-variant/30 border border-outline-variant rounded-xl px-4 py-3 font-body-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all placeholder:text-on-surface-variant/50"
-            @keyup.enter="connectManually"
-          />
-          <p v-if="manualConnectError" class="text-error font-body-sm px-1">{{ manualConnectError }}</p>
-        </div>
-
-        <div class="flex justify-end gap-3 mt-4">
-          <AppButton variant="ghost" @click="showManualConnect = false" :disabled="isConnecting">Cancel</AppButton>
-          <AppButton variant="primary" @click="connectManually" :disabled="isConnecting || !manualIp">
-            {{ isConnecting ? 'Connecting...' : 'Connect' }}
-          </AppButton>
-        </div>
-      </div>
-    </div>
+    <AppDialog
+      :open="showManualConnect"
+      title="Add a device by address"
+      description="For a device that doesn't show up on its own, for example on another part of the network. Find its address in ProxiShare's Settings → Diagnostics on that device."
+      :icon="Network"
+      @close="closeManualConnect"
+    >
+      <form id="manual-connect-form" class="flex flex-col gap-2" @submit.prevent="connectManually">
+        <label for="manual-ip" class="text-body-md font-medium">IP address</label>
+        <input
+          id="manual-ip"
+          v-model="manualIp"
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="192.168.0.100"
+          autofocus
+          :disabled="isConnecting"
+          :aria-invalid="manualConnectError ? 'true' : undefined"
+          :aria-describedby="manualConnectError ? 'manual-ip-error' : undefined"
+          class="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 font-code-display text-body-lg text-on-surface outline-none transition-colors placeholder:text-outline focus:border-primary disabled:opacity-60 aria-invalid:border-danger"
+        />
+        <p v-if="manualConnectError" id="manual-ip-error" class="text-body-sm text-danger [overflow-wrap:anywhere]" role="alert">
+          {{ manualConnectError }}
+        </p>
+      </form>
+      <template #actions>
+        <AppButton variant="outline" :disabled="isConnecting" @click="closeManualConnect">Cancel</AppButton>
+        <AppButton type="submit" form="manual-connect-form" variant="primary" :disabled="isConnecting || !manualIp.trim()">
+          <Loader2 v-if="isConnecting" class="h-4 w-4 animate-spin" aria-hidden="true" />
+          {{ isConnecting ? "Connecting…" : "Connect" }}
+        </AppButton>
+      </template>
+    </AppDialog>
   </div>
 </template>
 

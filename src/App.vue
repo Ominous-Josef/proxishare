@@ -11,13 +11,14 @@ import SettingsView from "./components/SettingsView.vue";
 import TransfersView from "./components/TransfersView.vue";
 import FileAcceptDialog from "./components/FileAcceptDialog.vue";
 import AppButton from "./components/AppButton.vue";
+import AppDialog from "./components/AppDialog.vue";
 import ToastNotification from "./components/ToastNotification.vue";
 import UpdateBanner from "./components/UpdateBanner.vue";
 import { useUpdates } from "./composables/useUpdates";
 import { useDevices } from "./composables/useDevices";
 import { useToast } from "./composables/useToast";
 import { useSettings } from "./composables/useSettings";
-import { Share2, Settings, X, Laptop, Clock } from "lucide-vue-next";
+import { Share2, Settings, Clock, KeyRound } from "lucide-vue-next";
 
 type View = "devices" | "transfers" | "settings" | "device-details";
 
@@ -46,6 +47,9 @@ const closePairingDialog = async () => {
 };
 // A pairing we started: show this code until the other user types it.
 const outgoingPairing = ref<{ deviceId: string; code: string } | null>(null);
+const outgoingPairingName = computed(
+  () => devices.value.find((d) => d.id === outgoingPairing.value?.deviceId)?.name ?? "the other device",
+);
 
 const fileOffer = ref<{
   isOpen: boolean;
@@ -93,9 +97,11 @@ const handlePair = async (id: string) => {
   }
 };
 
+const pairingBusy = ref(false);
 const handlePairConfirm = async (code: string) => {
   const request = pairingRequest.value;
-  if (!request || code.length !== 6) return;
+  if (!request || code.length !== 6 || pairingBusy.value) return;
+  pairingBusy.value = true;
   try {
     console.log("[Pairing] Accepting pairing for device:", request.device.id);
     const name = await invoke<string>("accept_pairing", { deviceId: request.device.id, code });
@@ -111,6 +117,8 @@ const handlePairConfirm = async (code: string) => {
     if (!message.startsWith("Wrong pairing code")) {
       await closePairingDialog();
     }
+  } finally {
+    pairingBusy.value = false;
   }
 };
 
@@ -373,6 +381,7 @@ const handleRejectFile = async (transferId: string) => {
       v-if="pairingRequest"
       :is-open="pairingRequest.isOpen"
       :device-name="pairingRequest.device.name"
+      :busy="pairingBusy"
       @close="handlePairCancel"
       @confirm="handlePairConfirm"
     />
@@ -394,42 +403,30 @@ const handleRejectFile = async (transferId: string) => {
       @reject="handleRejectFile"
     />
 
-    <!-- Sender Pairing Code Modal -->
-    <Transition name="fade">
-      <div v-if="outgoingPairing" class="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm" @click.self="cancelOutgoingPairing">
-        <div class="bg-surface-container rounded-3xl p-8 border border-white/10 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.5)] max-w-sm w-full mx-4 flex flex-col items-center text-center relative overflow-hidden">
-          <AppButton class="absolute top-4 right-4" variant="ghost" size="icon" @click="cancelOutgoingPairing">
-            <X class="w-5 h-5" />
-          </AppButton>
-          
-          <div class="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-4 border border-primary/20 text-primary">
-            <Laptop class="w-6 h-6 stroke-[1.5]" />
-          </div>
-          
-          <h3 class="text-headline-lg font-headline-lg text-on-surface mb-2">Pairing Code</h3>
-          <p class="text-body-sm text-on-surface-variant mb-6">Enter this code on the other device. It's unique to these two devices, so a matching code proves nobody is in between.</p>
-          
-          <div class="bg-surface-container-lowest border border-outline-variant/30 rounded-xl p-4 w-full mb-6 flex justify-center shadow-inner">
-            <span class="text-[36px] font-code-display text-primary tracking-[0.25em] font-bold">{{ outgoingPairing.code }}</span>
-          </div>
-          
-          <AppButton class="w-full" variant="surface" @click="cancelOutgoingPairing">
-            Cancel Pairing
-          </AppButton>
-        </div>
-      </div>
-    </Transition>
+    <!-- Sender: show our code until the other user types it -->
+    <AppDialog
+      :open="!!outgoingPairing"
+      :title="`Pair with ${outgoingPairingName}`"
+      description="Type this code on the other device. If it matches there, nobody is in between."
+      :icon="KeyRound"
+      close-on="escape"
+      @close="cancelOutgoingPairing"
+    >
+      <p
+        v-if="outgoingPairing"
+        class="flex justify-center gap-[0.5em] rounded-2xl border border-surface-container-high bg-surface-container-lowest py-5 font-code-display text-[40px] leading-12 font-semibold tracking-[0.12em] text-primary"
+        :aria-label="`Pairing code ${outgoingPairing.code.split('').join(' ')}`"
+      >
+        <span>{{ outgoingPairing.code.slice(0, 3) }}</span><span>{{ outgoingPairing.code.slice(3) }}</span>
+      </p>
+      <p class="flex items-center justify-center gap-2.5 text-body-md text-on-surface-variant" role="status">
+        <span class="h-2 w-2 animate-pulse rounded-full bg-secondary" aria-hidden="true"></span>
+        Waiting for the other device…
+      </p>
+      <template #actions>
+        <AppButton variant="outline" @click="cancelOutgoingPairing">Cancel pairing</AppButton>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
-<style scoped>
-/* Scoped Vue transitions */
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-</style>

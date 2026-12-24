@@ -74,7 +74,9 @@ const handleClick = (e: Event) => {
 </script>
 
 <template>
-  <button 
+  <!-- type="button" unless the caller passes another: a bare <button> in a form submits it. -->
+  <button
+    type="button"
     :class="[baseClasses, sizeClasses, variantClasses, fullWidth ? 'w-full' : '']"
     :disabled="disabled"
     @click="handleClick"

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, onUnmounted, watch, computed } from "vue";
-import { FileDown, X } from "lucide-vue-next";
+import { FileText, Folder, TriangleAlert } from "lucide-vue-next";
 import AppButton from "./AppButton.vue";
+import AppDialog from "./AppDialog.vue";
 import { formatCountdown } from "../utils/time";
 import { formatBytes } from "../utils/format";
 
@@ -33,7 +34,6 @@ watch(() => props.fileName, (val) => {
 const timeLeft = ref(300); // 5 minutes
 let timer: ReturnType<typeof setInterval> | null = null;
 
-const formatSize = formatBytes;
 
 const directoryInfo = computed(() => {
   if (!props.isDir) return '';
@@ -56,6 +56,13 @@ const directoryInfo = computed(() => {
   
   return text;
 });
+
+// An empty or unchanged name keeps the original (overwrite when it exists).
+const newName = computed(() => {
+  const name = newFileName.value.trim();
+  return name && name !== props.fileName ? name : undefined;
+});
+const accept = () => emit("accept", props.transferId, newName.value);
 
 const stopTimer = () => {
   if (timer) {
@@ -90,80 +97,51 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <Transition name="fade">
-    <div v-if="isOpen" class="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-sm">
-      <div class="glass-modal rounded-2xl w-full max-w-[400px] p-8 relative flex flex-col items-center text-center shadow-2xl border border-white/10 mx-4">
-        
-        <button class="absolute top-4 right-4 text-on-surface-variant hover:text-on-surface transition-colors p-1.5 rounded-md hover:bg-surface-variant/50" @click="emit('reject', transferId)">
-          <X class="w-5 h-5" />
-        </button>
-
-        <h3 class="text-headline-lg font-headline-lg text-on-surface mb-2">Incoming File</h3>
-        <p class="text-body-sm text-on-surface-variant mb-6">
-          <strong class="text-primary">{{ senderName }}</strong> wants to send you a file:
-        </p>
-        
-        <div class="w-full flex items-center gap-4 bg-surface-container-low border border-white/5 p-4 rounded-xl mb-4 text-left shadow-inner">
-          <div class="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
-            <FileDown class="w-6 h-6 stroke-[1.5]" />
-          </div>
-          <div class="flex flex-col min-w-0">
-            <div class="text-body-md font-semibold text-on-surface truncate">{{ fileName }}</div>
-            <div class="text-xs text-on-surface-variant mt-1">{{ formatSize(fileSize) }}</div>
-          </div>
-        </div>
-
-        <div v-if="isDir" class="w-full text-left text-xs text-on-surface-variant mb-6 px-2">
-            {{ directoryInfo }}
-        </div>
-
-        <div v-if="fileExists" class="w-full mb-6 text-left px-2">
-          <div class="text-sm font-semibold text-warning mb-2 flex items-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-triangle-alert"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-            {{ isDir ? 'Folder' : 'File' }} already exists!
-          </div>
-          <p class="text-xs text-on-surface-variant mb-3">Accepting will overwrite the existing {{ isDir ? 'folder' : 'file' }}. Alternatively, you can save it as a new name.</p>
-          <input 
-            type="text" 
-            v-model="newFileName"
-            class="w-full bg-surface-container border border-white/10 rounded-lg px-3 py-2 text-sm text-on-surface focus:outline-none focus:border-primary transition-colors"
-            :placeholder="isDir ? 'New folder name' : 'New file name'"
-            @keyup.enter="emit('accept', transferId, newFileName !== fileName ? newFileName : undefined)"
-          />
-        </div>
-
-        <p class="text-xs text-danger font-medium mb-6">
-          Auto-rejecting in {{ formatCountdown(timeLeft) }}
-        </p>
-
-        <div class="flex gap-4 w-full pt-4 border-t border-white/5 mt-2">
-          <AppButton 
-            class="flex-1"
-            variant="surface"
-            @click="emit('reject', transferId)"
-          >
-            Decline
-          </AppButton>
-          <AppButton 
-            class="flex-1"
-            variant="primary"
-            @click="emit('accept', transferId, newFileName !== fileName ? newFileName : undefined)"
-          >
-            {{ fileExists && newFileName === fileName ? 'Overwrite' : 'Accept' }}
-          </AppButton>
-        </div>
+  <AppDialog
+    :open="isOpen"
+    :title="`${senderName} wants to send you ${isDir ? 'a folder' : 'a file'}`"
+    close-on="never"
+  >
+    <div class="flex items-center gap-3.5 rounded-2xl border border-surface-container-high bg-surface-container-lowest p-4">
+      <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-secondary/12 text-secondary" aria-hidden="true">
+        <Folder v-if="isDir" class="h-[22px] w-[22px]" />
+        <FileText v-else class="h-[22px] w-[22px]" />
+      </span>
+      <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p class="text-body-lg font-semibold [overflow-wrap:anywhere]">{{ fileName }}</p>
+        <p class="text-body-sm text-on-surface-variant">{{ formatBytes(fileSize) }}</p>
+        <p v-if="isDir" class="text-body-sm text-on-surface-variant">{{ directoryInfo }}</p>
       </div>
     </div>
-  </Transition>
-</template>
 
-<style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-</style>
+    <div v-if="fileExists" class="flex flex-col gap-2 rounded-2xl border border-warning/30 bg-warning/8 p-4">
+      <p class="flex items-center gap-2 text-body-md font-semibold text-warning">
+        <TriangleAlert class="h-4 w-4 shrink-0" aria-hidden="true" />
+        {{ isDir ? "A folder" : "A file" }} with this name already exists
+      </p>
+      <label for="offer-new-name" class="text-body-sm text-on-surface-variant">
+        Accepting overwrites it. To keep both, save this one under another name:
+      </label>
+      <input
+        id="offer-new-name"
+        v-model="newFileName"
+        type="text"
+        class="w-full rounded-xl border border-outline-variant bg-surface-container px-3 py-2 text-body-md text-on-surface outline-none transition-colors focus:border-primary"
+        :placeholder="isDir ? 'New folder name' : 'New file name'"
+        @keyup.enter="accept"
+      />
+    </div>
+
+    <p class="text-body-sm text-on-surface-variant" aria-live="off">
+      Declines automatically in
+      <span class="font-code-display text-on-surface">{{ formatCountdown(timeLeft) }}</span>
+    </p>
+
+    <template #actions>
+      <AppButton variant="outline" @click="emit('reject', transferId)">Decline</AppButton>
+      <AppButton variant="primary" @click="accept">
+        {{ fileExists && !newName ? "Overwrite" : "Accept" }}
+      </AppButton>
+    </template>
+  </AppDialog>
+</template>
