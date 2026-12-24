@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen, UnlistenFn } from "@tauri-apps/api/event";
-import { onUnmounted, ref } from "vue";
+import { listen } from "@tauri-apps/api/event";
+import { ref } from "vue";
 import { useToast } from "./useToast";
 
 export interface Transfer {
@@ -61,20 +61,24 @@ export interface TransferRecord {
   file_exists?: boolean;
 }
 
+// One shared copy for the whole app. Each caller used to get its own state and
+// its own event listeners, so components disagreed about running transfers
+// (a page opened mid-transfer saw nothing until the next event; a row's
+// pause/cancel didn't reach the list) and every mounted component showed the
+// same failure toast again.
+const activeTransfers = ref<Map<string, Transfer>>(new Map());
+const transfers = ref<Transfer[]>([]);
+const history = ref<TransferRecord[]>([]);
+// Set before the first await, so two components mounting together can't both
+// subscribe. Never torn down: the listeners live as long as the app.
+let listenersStarted = false;
+
 export function useFileTransfer() {
-  const activeTransfers = ref<Map<string, Transfer>>(new Map());
-  const transfers = ref<Transfer[]>([]);
-  const history = ref<TransferRecord[]>([]);
-  let unlistenProgress: UnlistenFn | null = null;
-  let unlistenFolderManifest: UnlistenFn | null = null;
-  let unlistenHistory: UnlistenFn | null = null;
   const { addToast } = useToast();
 
   // Setup progress listener
   const setupProgressListener = async () => {
-    if (unlistenProgress) return; // Already listening
-
-    unlistenProgress = await listen<TransferProgress>(
+    await listen<TransferProgress>(
       "transfer-progress",
       (event) => {
         const progress = event.payload;
@@ -146,7 +150,7 @@ export function useFileTransfer() {
       }
     );
     
-    unlistenFolderManifest = await listen<{ transfer_id: string; files: { relative_path: string; size: number }[] }>("folder-manifest", (event) => {
+    await listen<{ transfer_id: string; files: { relative_path: string; size: number }[] }>("folder-manifest", (event) => {
         const { transfer_id, files } = event.payload;
         const transfer = activeTransfers.value.get(transfer_id);
         if (transfer) {
@@ -171,33 +175,19 @@ export function useFileTransfer() {
     });
   };
 
-  // Auto-setup listener
-  setupProgressListener();
-
   // Listen for history updates
   const setupHistoryListener = async () => {
-    unlistenHistory = await listen("history-updated", async () => {
+    await listen("history-updated", async () => {
       console.log("[FileTransfer] History update event received, reloading...");
       await loadHistory();
     });
   };
-  setupHistoryListener();
 
-  // Cleanup on unmount
-  onUnmounted(() => {
-    if (unlistenProgress) {
-      unlistenProgress();
-      unlistenProgress = null;
-    }
-    if (unlistenFolderManifest) {
-      unlistenFolderManifest();
-      unlistenFolderManifest = null;
-    }
-    if (unlistenHistory) {
-      unlistenHistory();
-      unlistenHistory = null;
-    }
-  });
+  if (!listenersStarted) {
+    listenersStarted = true;
+    setupProgressListener();
+    setupHistoryListener();
+  }
 
   const sendFile = async (
     deviceId: string,
