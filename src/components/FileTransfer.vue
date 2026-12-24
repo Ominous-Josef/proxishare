@@ -168,8 +168,10 @@ onUnmounted(() => {
            </div>
            
            <div v-else class="flex flex-col items-center">
+             <!-- Touch-first screens can't drag files in, so don't suggest it there. -->
              <p class="font-body-md text-on-surface-variant font-medium text-center">
-                Drag & drop files here to send
+                <span class="pointer-coarse:hidden">Drag & drop files here, or choose them</span>
+                <span class="hidden pointer-coarse:inline">Choose what to send</span>
              </p>
              
              <!-- Manual Send Buttons -->
