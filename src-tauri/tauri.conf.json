@@ -15,6 +15,8 @@
         "title": "ProxiShare",
         "width": 800,
         "height": 600,
+        "minWidth": 480,
+        "minHeight": 560,
         "titleBarStyle": "Overlay"
       }
     ],

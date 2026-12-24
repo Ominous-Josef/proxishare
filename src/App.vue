@@ -12,13 +12,14 @@ import TransfersView from "./components/TransfersView.vue";
 import FileAcceptDialog from "./components/FileAcceptDialog.vue";
 import AppButton from "./components/AppButton.vue";
 import AppDialog from "./components/AppDialog.vue";
+import AppNav, { type NavView } from "./components/AppNav.vue";
 import ToastNotification from "./components/ToastNotification.vue";
 import UpdateBanner from "./components/UpdateBanner.vue";
 import { useUpdates } from "./composables/useUpdates";
 import { useDevices } from "./composables/useDevices";
 import { useToast } from "./composables/useToast";
 import { useSettings } from "./composables/useSettings";
-import { Share2, Settings, Clock, KeyRound } from "lucide-vue-next";
+import { KeyRound } from "lucide-vue-next";
 
 type View = "devices" | "transfers" | "settings" | "device-details";
 
@@ -27,6 +28,11 @@ const { addToast } = useToast();
 const { settings, loadSettings } = useSettings();
 const selectedId = ref<string | null>(null);
 const currentView = ref<View>("devices");
+// A device's page belongs to Share.
+const activeNav = computed<NavView>(() => (currentView.value === "device-details" ? "devices" : currentView.value));
+const navigate = (view: NavView) => {
+  currentView.value = view;
+};
 
 const pairingRequest = ref<{
   device: { id: string; name: string };
@@ -279,65 +285,19 @@ const handleRejectFile = async (transferId: string) => {
 </script>
 
 <template>
-  <div class="h-screen w-screen flex bg-surface-dim text-on-background overflow-hidden font-body-md select-none">
+  <div class="h-screen w-screen flex flex-col sm:flex-row bg-surface-dim text-on-background overflow-hidden font-body-md select-none">
     <ToastNotification />
     
-    <!-- Side Rail Navigation -->
-    <nav class="w-16 bg-surface-container-low border-r border-outline-variant/20 flex flex-col items-center py-4 z-10 shrink-0">
-      <div class="mb-6">
-        <img src="/app-icon.png" alt="Logo" class="w-8 h-8 object-contain drop-shadow-md" />
-      </div>
-
-      <div class="flex flex-col gap-4">
-        <!-- Share -->
-        <button
-          @click="currentView = 'devices'"
-          :class="[
-            'relative p-3 rounded-xl flex items-center justify-center group transition-colors',
-            currentView === 'devices' ? 'bg-primary/10 text-primary' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-variant/50'
-          ]"
-          title="Share"
-        >
-          <Share2 class="w-6 h-6 stroke-[1.5]" :class="currentView === 'devices' ? 'stroke-2' : ''" />
-          <div v-if="currentView === 'devices'" class="absolute inset-y-2 -left-4 w-1 bg-primary rounded-r-full"></div>
-        </button>
-
-        <!-- History -->
-        <button
-          @click="currentView = 'transfers'"
-          class="p-3 rounded-xl transition-all duration-300 relative group flex items-center justify-center"
-          :class="
-            currentView === 'transfers' ? 'bg-primary/10 text-primary' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-variant/50'
-          "
-          title="History"
-        >
-          <Clock class="w-6 h-6 stroke-[1.5]" :class="currentView === 'transfers' ? 'stroke-2' : ''" />
-          <div v-if="currentView === 'transfers'" class="absolute inset-y-2 -left-4 w-1 bg-primary rounded-r-full"></div>
-        </button>
-
-        <!-- Settings -->
-        <button
-          @click="currentView = 'settings'"
-          :class="[
-            'relative p-3 rounded-xl flex items-center justify-center group transition-colors',
-            currentView === 'settings' ? 'bg-primary/10 text-primary' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-variant/50'
-          ]"
-          title="Settings"
-        >
-          <Settings class="w-6 h-6 stroke-[1.5]" :class="currentView === 'settings' ? 'stroke-2' : ''" />
-          <div v-if="currentView === 'settings'" class="absolute inset-y-2 -left-4 w-1 bg-primary rounded-r-full"></div>
-        </button>
-      </div>
-    </nav>
+    <AppNav variant="rail" :active="activeNav" @navigate="navigate" />
 
     <!-- Main Canvas Content -->
-    <main class="flex-1 flex flex-col relative overflow-y-auto">
+    <main class="flex-1 min-h-0 min-w-0 flex flex-col relative overflow-y-auto">
       <UpdateBanner />
-      <div class="flex-1 p-8 flex flex-col items-center">
+      <div class="flex-1 px-4 py-6 sm:px-6 lg:p-8 flex flex-col items-center">
         
         <template v-if="currentView === 'devices'">
           <!-- Device List -->
-          <div class="w-full max-w-[900px] mt-4">
+          <div class="w-full max-w-[900px]">
             <DeviceList
               :devices="devices"
               :selected-id="selectedId"
@@ -359,14 +319,14 @@ const handleRejectFile = async (transferId: string) => {
         </template>
 
         <template v-else-if="currentView === 'transfers'">
-          <div class="flex-1 flex flex-col min-h-0 relative z-10 w-full max-w-7xl mx-auto px-6 md:px-12 py-8">
+          <div class="flex-1 flex flex-col min-h-0 relative z-10 w-full max-w-7xl mx-auto">
             <h2 class="text-headline-lg font-headline-lg text-on-surface tracking-tight mb-6">History</h2>
             <TransfersView :device-id="null" :device-name="'All History'" />
           </div>
         </template>
 
         <template v-else-if="currentView === 'settings'">
-          <div class="w-full flex justify-center pt-8">
+          <div class="w-full flex justify-center">
             <SettingsView />
           </div>
         </template>
@@ -374,6 +334,8 @@ const handleRejectFile = async (transferId: string) => {
       </div>
 
     </main>
+
+    <AppNav variant="bar" :active="activeNav" @navigate="navigate" />
 
 
     <!-- Modals -->
