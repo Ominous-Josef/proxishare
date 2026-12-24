@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Settings, Monitor, Shield, Palette, FolderOpen, Activity, FolderSync, Loader2, RefreshCw } from 'lucide-vue-next';
+import { Settings, Monitor, Shield, Palette, FolderOpen, Activity, FolderSync, Loader2, RefreshCw } from '@lucide/vue';
 import { computed, onMounted, ref } from 'vue';
 import SyncSettings from './SyncSettings.vue';
 import NetworkDiagnostics from './NetworkDiagnostics.vue';

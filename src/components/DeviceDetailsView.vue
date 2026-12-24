@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ChevronLeft, Laptop, Smartphone, MonitorSmartphone } from "lucide-vue-next";
+import { ChevronLeft, Laptop, Smartphone, MonitorSmartphone } from "@lucide/vue";
 import AppButton from "./AppButton.vue";
 import { formatLastSeen, formatTimeRemaining } from "../utils/time";
 import FileTransfer from "./FileTransfer.vue";
 import TransfersView from "./TransfersView.vue";
 import FileTreeView from "./FileTreeView.vue";
 import { useFileTransfer } from "../composables/useFileTransfer";
-import { Activity, Upload, Download, PauseCircle, PlayCircle, XCircle } from "lucide-vue-next";
+import { Activity, Upload, Download, PauseCircle, PlayCircle, XCircle } from "@lucide/vue";
 import { computed } from "vue";
 import { Device } from "../composables/useDevices.ts";
 

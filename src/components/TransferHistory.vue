@@ -12,7 +12,7 @@ import {
   Trash2,
   Upload,
   Download
-} from "lucide-vue-next";
+} from "@lucide/vue";
 import AppButton from "./AppButton.vue";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import {
