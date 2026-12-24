@@ -1,5 +1,8 @@
 import { createApp } from "vue";
 import App from "./App.vue";
+// Bundled with the app (no runtime download): Inter for text, JetBrains Mono for codes.
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
 import "./style.css";
 
 const app = createApp(App);
