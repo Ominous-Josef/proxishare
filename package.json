@@ -10,22 +10,22 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.11.1",
-    "@tauri-apps/plugin-dialog": "^2.7.2",
+    "@lucide/vue": "^1.96.0",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-opener": "^2",
     "date-fns": "^4.4.0",
-    "lucide-vue-next": "^0.564.0",
-    "vue": "^3.5.13"
+    "vue": "^3.5.48"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.3",
-    "@tauri-apps/cli": "^2.12.0",
-    "@vitejs/plugin-vue": "^6.0.7",
-    "autoprefixer": "^10.5.4",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "autoprefixer": "^10.7.1",
     "postcss": "^8.5.26",
     "tailwindcss": "^4.3.3",
     "typescript": "~5.6.2",
-    "vite": "^8.3.5",
-    "vue-tsc": "^3.2.5"
+    "vite": "^8.4.5",
+    "vue-tsc": "^3.4.4"
   }
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { Key, X } from "lucide-vue-next";
+import { Key, X } from "@lucide/vue";
 import AppButton from "./AppButton.vue";
 
 const props = defineProps<{

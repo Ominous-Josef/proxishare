@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onUnmounted, watch, computed } from "vue";
-import { FileDown, X } from "lucide-vue-next";
+import { FileDown, X } from "@lucide/vue";
 import AppButton from "./AppButton.vue";
 import { formatCountdown } from "../utils/time";
 

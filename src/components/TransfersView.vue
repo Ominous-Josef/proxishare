@@ -14,7 +14,7 @@ import {
   Download,
   ChevronDown,
   ChevronRight
-} from "lucide-vue-next";
+} from "@lucide/vue";
 import AppButton from "./AppButton.vue";
 import FileTreeView from "./FileTreeView.vue";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";

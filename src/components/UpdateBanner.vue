@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { AlertCircle, Clock, Download, ExternalLink, Loader2, RefreshCw, ShieldAlert } from "lucide-vue-next";
+import { AlertCircle, Clock, Download, ExternalLink, Loader2, RefreshCw, ShieldAlert } from "@lucide/vue";
 import AppButton from "./AppButton.vue";
 import { useUpdates } from "../composables/useUpdates";
 

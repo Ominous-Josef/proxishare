@@ -8,7 +8,7 @@
 //! Whether that key belongs to a paired device is decided by the trust store.
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-use rustls::crypto::WebPkiSupportedAlgorithms;
+use rustls::crypto::{CryptoProvider, WebPkiSupportedAlgorithms};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime};
 use rustls::server::danger::{ClientCertVerified, ClientCertVerifier};
 use rustls::{DigitallySignedStruct, DistinguishedName, SignatureScheme};
@@ -33,10 +33,13 @@ impl DeviceIdentity {
     pub fn load_or_create(dir: &Path) -> Result<Self, crate::GenericError> {
         let path = dir.join(IDENTITY_FILE);
         let key_pair = match std::fs::read(&path) {
-            Ok(bytes) => rcgen::KeyPair::from_der(&bytes)
-                .map_err(|e| format!("Device key at {:?} is unreadable: {}", path, e))?,
+            Ok(bytes) => rcgen::KeyPair::from_pkcs8_der_and_sign_algo(
+                &PrivatePkcs8KeyDer::from(bytes),
+                &rcgen::PKCS_ED25519,
+            )
+            .map_err(|e| format!("Device key at {:?} is unreadable: {}", path, e))?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                let key_pair = rcgen::KeyPair::generate(&rcgen::PKCS_ED25519)?;
+                let key_pair = rcgen::KeyPair::generate_for(&rcgen::PKCS_ED25519)?;
                 write_private_file(&path, &key_pair.serialize_der())?;
                 println!("[Identity] Generated a new device key at {:?}", path);
                 key_pair
@@ -48,17 +51,15 @@ impl DeviceIdentity {
 
     /// A throwaway identity (tests and tooling).
     pub fn generate_ephemeral() -> Result<Self, crate::GenericError> {
-        Self::from_key_pair(rcgen::KeyPair::generate(&rcgen::PKCS_ED25519)?)
+        Self::from_key_pair(rcgen::KeyPair::generate_for(&rcgen::PKCS_ED25519)?)
     }
 
     fn from_key_pair(key_pair: rcgen::KeyPair) -> Result<Self, crate::GenericError> {
-        let mut params = rcgen::CertificateParams::new(vec!["proxishare.local".to_string()]);
-        params.alg = &rcgen::PKCS_ED25519;
-        params.key_pair = Some(key_pair);
-        let cert = rcgen::Certificate::from_params(params)?;
+        let params = rcgen::CertificateParams::new(vec!["proxishare.local".to_string()])?;
+        let cert = params.self_signed(&key_pair)?;
 
-        let cert_der = cert.serialize_der()?;
-        let key_der = cert.serialize_private_key_der();
+        let cert_der = cert.der().to_vec();
+        let key_der = key_pair.serialize_der();
         let fingerprint = fingerprint_of(&cert_der)?;
         Ok(Self {
             cert_der,
@@ -76,9 +77,14 @@ impl DeviceIdentity {
     }
 
     pub fn get_server_config(&self) -> Result<rustls::ServerConfig, crate::GenericError> {
-        let mut config = rustls::ServerConfig::builder_with_provider(provider())
+        self.server_config_with(provider())
+    }
+
+    fn server_config_with(&self, provider: Arc<CryptoProvider>) -> Result<rustls::ServerConfig, crate::GenericError> {
+        let verifier = PeerKeyVerifier::new(&provider);
+        let mut config = rustls::ServerConfig::builder_with_provider(provider)
             .with_protocol_versions(&[&rustls::version::TLS13])?
-            .with_client_cert_verifier(Arc::new(PeerKeyVerifier::new()))
+            .with_client_cert_verifier(Arc::new(verifier))
             .with_single_cert(self.cert_chain(), self.private_key())?;
 
         config.alpn_protocols = vec![b"proxishare".to_vec()];
@@ -86,7 +92,8 @@ impl DeviceIdentity {
     }
 
     pub fn get_client_config(&self) -> Result<rustls::ClientConfig, crate::GenericError> {
-        self.client_config_with(PeerKeyVerifier::new())
+        let provider = provider();
+        self.client_config_with(PeerKeyVerifier::new(&provider), provider)
     }
 
     /// A client config that only completes the handshake with a server holding
@@ -95,19 +102,24 @@ impl DeviceIdentity {
     /// about us.
     pub fn get_pinned_client_config(&self, expected: &str) -> Result<PinnedClientConfig, crate::GenericError> {
         let mismatch = Arc::new(AtomicBool::new(false));
-        let mut verifier = PeerKeyVerifier::new();
+        let provider = provider();
+        let mut verifier = PeerKeyVerifier::new(&provider);
         verifier.expected = Some(ExpectedKey {
             fingerprint: expected.to_string(),
             mismatch: mismatch.clone(),
         });
         Ok(PinnedClientConfig {
-            config: self.client_config_with(verifier)?,
+            config: self.client_config_with(verifier, provider)?,
             mismatch,
         })
     }
 
-    fn client_config_with(&self, verifier: PeerKeyVerifier) -> Result<rustls::ClientConfig, crate::GenericError> {
-        let mut config = rustls::ClientConfig::builder_with_provider(provider())
+    fn client_config_with(
+        &self,
+        verifier: PeerKeyVerifier,
+        provider: Arc<CryptoProvider>,
+    ) -> Result<rustls::ClientConfig, crate::GenericError> {
+        let mut config = rustls::ClientConfig::builder_with_provider(provider)
             .with_protocol_versions(&[&rustls::version::TLS13])?
             .dangerous()
             .with_custom_certificate_verifier(Arc::new(verifier))
@@ -131,8 +143,14 @@ impl PinnedClientConfig {
     }
 }
 
-fn provider() -> Arc<rustls::crypto::CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+/// The TLS crypto for device connections: AWS-LC, rustls's default provider.
+/// Its default key exchange puts the post-quantum hybrid X25519MLKEM768
+/// first; peers on 1.3.x (which used `ring`) agree on plain X25519 instead,
+/// so both still connect. AWS-LC is compiled in on every platform anyway
+/// (rustls's default features, and the updater), so this adds nothing to
+/// the build.
+fn provider() -> Arc<CryptoProvider> {
+    Arc::new(rustls::crypto::aws_lc_rs::default_provider())
 }
 
 /// Writes the private key so only the current user can read it.
@@ -189,9 +207,10 @@ struct ExpectedKey {
 }
 
 impl PeerKeyVerifier {
-    fn new() -> Self {
+    /// Verifies handshake signatures with the same provider as the connection.
+    fn new(provider: &CryptoProvider) -> Self {
         Self {
-            algorithms: rustls::crypto::ring::default_provider().signature_verification_algorithms,
+            algorithms: provider.signature_verification_algorithms,
             expected: None,
         }
     }
@@ -320,6 +339,23 @@ mod tests {
         let mode = std::fs::metadata(dir.join(IDENTITY_FILE)).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A key file written by 1.3.x (rcgen 0.12) must load to the same
+    /// fingerprint forever, or every existing pairing breaks.
+    #[test]
+    fn key_files_from_older_versions_keep_their_fingerprint() {
+        let dir = temp_dir();
+        std::fs::write(dir.join(IDENTITY_FILE), include_bytes!("testdata/identity-rcgen-0.12.key")).unwrap();
+        let identity = DeviceIdentity::load_or_create(&dir).unwrap();
+        assert_eq!(
+            identity.fingerprint,
+            include_str!("testdata/fingerprint-rcgen-0.12.txt").trim()
+        );
+        // And the key still signs: a full handshake works.
+        let peer = DeviceIdentity::generate_ephemeral().unwrap();
+        let group = handshake_tests::negotiated_group(peer.get_client_config().unwrap(), identity.get_server_config().unwrap());
+        assert_eq!(group, rustls::NamedGroup::X25519MLKEM768);
     }
 
     #[test]
@@ -537,5 +573,101 @@ mod handshake_tests {
         // that, by `peer_fingerprint`.
         let outcome = handshake(me.get_server_config().unwrap(), client_presenting(&anonymous, None)).await;
         assert!(outcome.server.is_err(), "server accepted a client with no certificate: {:?}", outcome.server);
+    }
+
+    // ---- Mixed providers: 1.4 (AWS-LC) must still talk to 1.3.x (ring). ----
+
+    /// What a 1.3.x device used: rustls with `ring`. Deprecated in rustls
+    /// for lacking post-quantum key exchange, which is exactly why we need
+    /// it here: to stand in for an old peer.
+    #[allow(deprecated)]
+    fn ring() -> Arc<CryptoProvider> {
+        Arc::new(rustls::crypto::ring::default_provider())
+    }
+
+    fn server_with(identity: &DeviceIdentity, provider: Arc<CryptoProvider>) -> rustls::ServerConfig {
+        identity.server_config_with(provider).unwrap()
+    }
+
+    fn client_with(identity: &DeviceIdentity, provider: Arc<CryptoProvider>) -> rustls::ClientConfig {
+        identity
+            .client_config_with(PeerKeyVerifier::new(&provider), provider)
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn new_client_connects_to_old_server() {
+        let old = DeviceIdentity::generate_ephemeral().unwrap();
+        let new = DeviceIdentity::generate_ephemeral().unwrap();
+        let outcome = handshake(server_with(&old, ring()), new.get_client_config().unwrap()).await;
+        assert_eq!(outcome.client.unwrap(), old.fingerprint);
+        assert_eq!(outcome.server.unwrap(), new.fingerprint);
+    }
+
+    #[tokio::test]
+    async fn old_client_connects_to_new_server() {
+        let old = DeviceIdentity::generate_ephemeral().unwrap();
+        let new = DeviceIdentity::generate_ephemeral().unwrap();
+        let outcome = handshake(new.get_server_config().unwrap(), client_with(&old, ring())).await;
+        assert_eq!(outcome.client.unwrap(), new.fingerprint);
+        assert_eq!(outcome.server.unwrap(), old.fingerprint);
+    }
+
+    /// Runs a TLS 1.3 handshake in memory and returns the key exchange group
+    /// both sides settled on. (QUIC uses the same rustls configs.)
+    pub(super) fn negotiated_group(client: rustls::ClientConfig, server: rustls::ServerConfig) -> rustls::NamedGroup {
+        let name = ServerName::try_from("proxishare.local").unwrap();
+        let mut client = rustls::ClientConnection::new(Arc::new(client), name).unwrap();
+        let mut server = rustls::ServerConnection::new(Arc::new(server)).unwrap();
+
+        for _ in 0..16 {
+            let mut bytes = Vec::new();
+            client.write_tls(&mut bytes).unwrap();
+            let mut rest = &bytes[..];
+            while !rest.is_empty() {
+                server.read_tls(&mut rest).unwrap();
+                server.process_new_packets().unwrap();
+            }
+
+            let mut bytes = Vec::new();
+            server.write_tls(&mut bytes).unwrap();
+            let mut rest = &bytes[..];
+            while !rest.is_empty() {
+                client.read_tls(&mut rest).unwrap();
+                client.process_new_packets().unwrap();
+            }
+
+            if !client.is_handshaking() && !server.is_handshaking() {
+                let ours = client.negotiated_key_exchange_group().expect("client group").name();
+                let theirs = server.negotiated_key_exchange_group().expect("server group").name();
+                assert_eq!(ours, theirs);
+                return ours;
+            }
+        }
+        panic!("handshake did not finish");
+    }
+
+    #[test]
+    fn new_devices_use_post_quantum_key_exchange() {
+        let a = DeviceIdentity::generate_ephemeral().unwrap();
+        let b = DeviceIdentity::generate_ephemeral().unwrap();
+        let group = negotiated_group(a.get_client_config().unwrap(), b.get_server_config().unwrap());
+        assert_eq!(group, rustls::NamedGroup::X25519MLKEM768);
+    }
+
+    /// With a 1.3.x device the pair falls back to a classical group the old
+    /// side knows, whichever side is the server.
+    #[test]
+    fn old_devices_fall_back_to_a_classical_group() {
+        let old = DeviceIdentity::generate_ephemeral().unwrap();
+        let new = DeviceIdentity::generate_ephemeral().unwrap();
+        let old_groups: Vec<_> = ring().kx_groups.iter().map(|g| g.name()).collect();
+
+        for group in [
+            negotiated_group(client_with(&old, ring()), new.get_server_config().unwrap()),
+            negotiated_group(new.get_client_config().unwrap(), server_with(&old, ring())),
+        ] {
+            assert!(old_groups.contains(&group), "{group:?} is not a group 1.3.x supports");
+        }
     }
 }
