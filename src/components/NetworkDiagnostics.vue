@@ -2,7 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { onMounted, ref } from "vue";
 import { useToast } from "../composables/useToast";
-import { RefreshCw, Network, Server, Activity } from "lucide-vue-next";
+import { RefreshCw, Network, Server, Activity } from "@lucide/vue";
 import AppButton from "./AppButton.vue";
 
 interface NetworkInterface {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onUnmounted, watch, computed } from "vue";
-import { FileText, Folder, TriangleAlert } from "lucide-vue-next";
+import { FileText, Folder, TriangleAlert } from "@lucide/vue";
 import AppButton from "./AppButton.vue";
 import AppDialog from "./AppDialog.vue";
 import { formatCountdown } from "../utils/time";

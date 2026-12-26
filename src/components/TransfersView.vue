@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { listen } from "@tauri-apps/api/event";
-import { Clock, File, RefreshCw, Trash2 } from "lucide-vue-next";
+import { Clock, File, RefreshCw, Trash2 } from "@lucide/vue";
 import AppButton from "./AppButton.vue";
 import AppDialog from "./AppDialog.vue";
 import FileTreeView from "./FileTreeView.vue";

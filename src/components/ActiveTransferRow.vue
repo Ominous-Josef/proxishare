@@ -4,7 +4,7 @@
  * how fast, and pause/resume/cancel. Folders can show their live file tree.
  */
 import { computed } from "vue";
-import { Download, Pause, Play, Upload, X } from "lucide-vue-next";
+import { Download, Pause, Play, Upload, X } from "@lucide/vue";
 import type { Transfer } from "../composables/useFileTransfer";
 import { useFileTransfer } from "../composables/useFileTransfer";
 import { formatBytes, formatSpeed } from "../utils/format";

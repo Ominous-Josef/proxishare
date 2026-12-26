@@ -9,7 +9,7 @@
  * Folders can be expanded to show their files.
  */
 import { computed } from "vue";
-import { ChevronDown, ChevronRight, Download, File, Folder, Upload } from "lucide-vue-next";
+import { ChevronDown, ChevronRight, Download, File, Folder, Upload } from "@lucide/vue";
 import type { TransferRecord } from "../composables/useFileTransfer";
 import { formatBytes } from "../utils/format";
 import { formatTransferDate } from "../utils/time";

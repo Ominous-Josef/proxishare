@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Another device asked to pair: type the code it shows. */
 import { computed, ref, watch } from "vue";
-import { KeyRound } from "lucide-vue-next";
+import { KeyRound } from "@lucide/vue";
 import AppButton from "./AppButton.vue";
 import AppDialog from "./AppDialog.vue";
 

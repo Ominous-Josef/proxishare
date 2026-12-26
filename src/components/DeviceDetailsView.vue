@@ -5,7 +5,7 @@
  * windows (no back button there), a page of its own on narrow ones.
  */
 import { computed } from "vue";
-import { Activity, ChevronLeft, MonitorSmartphone } from "lucide-vue-next";
+import { Activity, ChevronLeft, MonitorSmartphone } from "@lucide/vue";
 import AppButton from "./AppButton.vue";
 import ActiveTransferRow from "./ActiveTransferRow.vue";
 import FileTransfer from "./FileTransfer.vue";

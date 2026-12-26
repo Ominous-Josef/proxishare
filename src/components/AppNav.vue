@@ -5,7 +5,7 @@
  * - "bar": a labelled bottom bar (narrower than 640px)
  * App renders both; each hides itself at the other's widths.
  */
-import { Clock, Settings, Share2 } from "lucide-vue-next";
+import { Clock, Settings, Share2 } from "@lucide/vue";
 import type { Component } from "vue";
 
 export type NavView = "devices" | "transfers" | "settings";

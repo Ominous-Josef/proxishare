@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useSync } from "../composables/useSync";
-import { FolderSync, ShieldCheck } from "lucide-vue-next";
+import { FolderSync, ShieldCheck } from "@lucide/vue";
 import AppButton from "./AppButton.vue";
 
 const { sharedFolder, isSyncing, selectFolder } = useSync();

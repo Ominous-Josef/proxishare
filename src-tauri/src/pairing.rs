@@ -32,11 +32,9 @@ pub enum Added {
 
 pub type Nonce = [u8; 32];
 
+/// 32 bytes from the OS-seeded thread-local CSPRNG.
 pub fn new_nonce() -> Nonce {
-    use rand::RngCore;
-    let mut nonce = [0u8; 32];
-    rand::thread_rng().fill_bytes(&mut nonce);
-    nonce
+    rand::random()
 }
 
 pub fn commitment(nonce: &Nonce) -> [u8; 32] {
@@ -335,6 +333,13 @@ mod tests {
             pairing_code(&party("ab", "c"), &party("x", "y"), &na, &nb),
             pairing_code(&party("a", "bc"), &party("x", "y"), &na, &nb)
         );
+    }
+
+    #[test]
+    fn nonces_are_random() {
+        let a = new_nonce();
+        assert_ne!(a, [0u8; 32]);
+        assert_ne!(a, new_nonce());
     }
 
     #[test]

@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { isDeviceOnline, type Device } from "../composables/useDevices";
-import { MonitorSmartphone, Radar, Network, Activity, Loader2 } from "lucide-vue-next";
+import { MonitorSmartphone, Radar, Network, Activity, Loader2 } from "@lucide/vue";
 import AppButton from "./AppButton.vue";
 import AppDialog from "./AppDialog.vue";
 import PageHeader from "./PageHeader.vue";

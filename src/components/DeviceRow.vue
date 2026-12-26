@@ -6,7 +6,7 @@
  * inside the other.
  */
 import { computed } from "vue";
-import { ChevronRight, MonitorSmartphone, ShieldCheck } from "lucide-vue-next";
+import { ChevronRight, MonitorSmartphone, ShieldCheck } from "@lucide/vue";
 import type { Device } from "../composables/useDevices";
 import { formatLastSeen } from "../utils/time";
 import StatusChip from "./StatusChip.vue";
