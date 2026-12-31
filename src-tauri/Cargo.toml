@@ -45,7 +45,7 @@ rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
 if-addrs = "0.13"
 hostname = "0.4.2"
 rand = "0.10"
-walkdir = "2.5.0"
+walkdir = "3.1.1"
 
 [dev-dependencies]
 # Only for the tests that stand in for a 1.3.x device, which used `ring`.
